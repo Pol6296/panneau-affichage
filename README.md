@@ -1,5 +1,9 @@
 # Panneau d’affichage • 0.1.0-rc3
 
+![Mini-PC piloté depuis un ordinateur portable et diffusant un tableau de supervision sur un écran mural](docs/images/panneau-affichage.png)
+
+*Illustration générée pour le projet. Les interfaces et les données présentées sont fictives.*
+
 **Lot de qualification interne pour machine virtuelle.** Aucun usage client avant validation de TESTS.md. Installation destructive après confirmation. Ne jamais présenter un disque de production à l’installateur. Cette image ne constitue pas un effacement sécurisé des données antérieures.
 
 ## Reconstruire sans le boîtier
