@@ -4,11 +4,11 @@ cat >/run/panel-start <<'EOF'
 #!/bin/sh
 export LANG=C.UTF-8 LC_ALL=C.UTF-8
 printf "\033%%G"
+sleep 8
 clear
 echo PANEL_ASSISTANT >/dev/ttyS0 2>/dev/null || true
 python3 /run/live/medium/panel/install.py
-echo "Installation interrompue. Redémarrez pour réessayer."
+echo "Installation interrompue. RedÃ©marrez pour rÃ©essayer."
 sleep infinity
 EOF
-chmod 700 /run/panel-start
-systemd-run --no-block --unit=panel-setup --property=After=live-config.service --property=StandardInput=tty-force --property=StandardOutput=tty --property=StandardError=tty --property=TTYPath=/dev/tty1 /run/panel-start
+systemd-run --no-block --unit=panel-setup --property=After=live-config.service --property=StandardInput=tty-force --property=StandardOutput=tty --property=StandardError=tty --property=TTYPath=/dev/tty1 /bin/sh /run/panel-start

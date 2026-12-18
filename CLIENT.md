@@ -11,10 +11,10 @@ Pour un essai matériel après validation par le responsable du pilote, prendre 
 Sous Windows, comparer le résultat avec la référence obtenue par un canal fiable.
 
 ```powershell
-Get-FileHash .\panneau-0.1.0-rc2-amd64.iso -Algorithm SHA256
+Get-FileHash .\panneau-0.1.0-rc3-amd64.iso -Algorithm SHA256
 ```
 
-Sous Linux, placer les deux fichiers dans le même dossier puis exécuter `sha256sum -c panneau-0.1.0-rc2-amd64.iso.sha256`. Une différence impose de s’arrêter.
+Sous Linux, placer les deux fichiers dans le même dossier puis exécuter `sha256sum -c panneau-0.1.0-rc3-amd64.iso.sha256`. Une différence impose de s’arrêter.
 
 ## Installer
 
@@ -24,7 +24,7 @@ Sous Linux, placer les deux fichiers dans le même dossier puis exécuter `sha25
 4. Sélectionner la carte reliée au réseau de gestion. En mode DHCP, le serveur du réseau attribue automatiquement l’adresse. En mode fixe, fournir une adresse IPv4 privée libre, son masque, la passerelle et les adresses des serveurs de noms (DNS). Privilégier Ethernet pour le premier essai.
 5. Créer le compte Linux puis le compte web. Utiliser deux mots de passe différents d’au moins 14 caractères. Conserver ces informations dans le coffre de l’entreprise. L’accès distant sécurisé SSH est désactivé par défaut. Si nécessaire, fournir uniquement la clé publique Ed25519.
 6. Relire le modèle et la capacité du disque. **La confirmation efface l’intégralité du disque choisi.** Saisir exactement la formule affichée si le disque est bien dédié à cet usage. Toute autre réponse annule.
-7. Attendre la fin. Au redémarrage, retirer la clé ou déconnecter le lecteur virtuel. Ne pas relancer l’installation si le menu revient.
+7. Attendre la fin. Lorsque le message « Please remove the live-medium » apparaît, retirer la clé ou déconnecter le lecteur virtuel. Appuyer sur Entrée si la machine attend. Si elle redémarre directement, sélectionner le disque interne. Ne pas relancer l’installation si le menu revient.
 
 ## Première connexion
 

@@ -1,4 +1,4 @@
-# Panneau d’affichage • 0.1.0-rc2
+# Panneau d’affichage • 0.1.0-rc3
 
 **Lot de qualification interne pour machine virtuelle.** Aucun usage client avant validation de TESTS.md. Installation destructive après confirmation. Ne jamais présenter un disque de production à l’installateur. Cette image ne constitue pas un effacement sécurisé des données antérieures.
 
@@ -10,8 +10,9 @@ Utiliser une machine virtuelle (VM) Debian 13 amd64 dédiée avec 4 cœurs, 8 Gi
 sudo apt-get update
 sudo apt-get install --no-install-recommends xorriso python3 curl ca-certificates
 python3 -B test_install.py
+python3 -B test_pack.py
 bash build.sh
-sha256sum -c panneau-0.1.0-rc2-amd64.iso.sha256
+sha256sum -c panneau-0.1.0-rc3-amd64.iso.sha256
 ```
 
 Lancer la construction sans privilège dans une copie propre. Le premier passage télécharge l’image Debian Live standard 13.8.0 et les archives de packages.lock.json. Pour reconstruire hors ligne, archiver le fichier debian-live-13.8.0-amd64-standard.iso et le répertoire debs depuis la première construction. Les miroirs publics font tourner les versions. Un cache interne immuable et les sources correspondantes sont indispensables à une conservation durable. En cas de paquet absent, restaurer le cache ou requalifier un nouveau verrou. Ne pas désactiver les contrôles.
@@ -22,7 +23,7 @@ Les scripts reproduisent le contenu visé. Les dates, identifiants de volume et 
 
 - VERSION identifie la version de l’application et de l’installateur.
 - base.packages liste les paquets de la base. packages est la sélection fonctionnelle. packages.lock.json donne les versions, chemins Debian et empreintes des compléments.
-- root contient exclusivement les fichiers applicatifs génériques à déployer. pack.py contrôle la syntaxe et recherche les marqueurs connus. files.tar est généré localement.
+- root contient exclusivement les fichiers applicatifs génériques à déployer. payload.list fixe la liste des fichiers admis. Toute modification de cette liste doit être revue. pack.py contrôle la syntaxe et recherche les marqueurs connus. files.tar est généré localement.
 - assemble.sh rejoue les informations d’amorçage hybrides de Debian avec xorriso et ajoute les menus, le point d’entrée hook et le répertoire panel.
 - install.py prépare un disque vierge et exécute panneau-initialize dans le nouveau système. Le système installé n’utilise pas le disque de la VM de construction.
 - CLIENT.md, ADMIN.md, ARCHITECTURE.md et TESTS.md délimitent les procédures et les fonctions qualifiées.
@@ -34,3 +35,27 @@ Modifier root/etc/panneau/brand.json et remplacer root/opt/panneau/static/logo.s
 ## Processus de publication proposé
 
 Pour chaque version, créer une branche dédiée, épingler une image Debian et des index dont les signatures ont été vérifiées, actualiser la liste de paquets, produire les sources correspondantes et le manifeste de licences puis lancer les tests. Après acceptation seulement, taguer la version, signer le manifeste avec une clé hors ligne, publier image, signatures, sources et notes de version. Réserver les versions candidates au laboratoire. La publication continue et la distribution signée restent à raccorder à l’infrastructure de l’éditeur.
+
+## Contrôles supplémentaires
+
+Dans la machine de construction, lancer `python3 verify_iso.py panneau-0.1.0-rc3-amd64.iso` avec xorriso. Conserver les assertions Python actives. Comparer les 147 paquets au verrou et les fichiers à la source. Pour la qualification sur une machine installée, copier séparément les deux outils ci-dessous et les lancer comme utilisateur ordinaire dans un répertoire vide.
+
+- `python3 diagnostic.py > diagnostic.json` relève les versions et états de services sans joindre les journaux. Relire le fichier avant de le transmettre.
+- `python3 audit_paquets.py` produit le fichier paquets-installation.csv pour la revue des licences. La détection des mentions ne remplace pas la lecture des notices.
+
+## Canal applicatif en atelier
+
+L’outil release.py appartient au dépôt. Il n’est ni installé dans l’image ni accessible au navigateur. Il prépare et vérifie un manifeste Ed25519 pour un lot applicatif sur une station de confiance. Il ne valide pas le contenu métier de l’archive, ne l’extrait pas et ne modifie aucun boîtier. Le déploiement, la récupération après coupure et le suivi depuis le panneau restent à intégrer. Debian conserve son propre canal de mise à jour.
+
+Utiliser Python 3.11 ou supérieur avec le module cryptography, fourni sur Debian 13 par python3-cryptography. Tester d’abord avec `python3 -B test_release.py`. Obtenir une paire Ed25519 au format PEM par la procédure de gestion des clés de l’éditeur. Conserver la clé privée chiffrée hors ligne. Distribuer la clé publique par un canal indépendant. Aucun fichier de clé ne doit entrer dans le dépôt ou le lot. Garder la copie à signer en lecture seule et vérifier sa provenance.
+
+Exemple de commande dans le répertoire du projet. Le dossier lot contient uniquement application.tar avant signature. Le nombre 21 est un compteur strictement croissant, 10 le compteur minimal compatible et 20 celui du système de test.
+
+```sh
+python3 release.py lot /media/coffre/signature.pem sign 1.1.0 21 10 notes.txt
+python3 release.py lot /etc/atelier/verification.pem verify 20
+```
+
+La commande de signature interroge le terminal pour déchiffrer la clé. La vérification renvoie le manifeste si la signature, la plateforme, la période de validité de 30 jours, le compteur, la taille et l’empreinte concordent. Un code de sortie non nul bloque la suite. Cette version requiert une horloge fiable. Le futur service devra conserver lui-même le compteur dans un état protégé, vérifier la clé épinglée et traiter le résultat dans un répertoire protégé contre les remplacements. N’autoriser un retour arrière local qu’à partir d’une version saine déjà conservée, en maintenant le compteur maximal.
+
+Pour vérifier le service web sans se connecter, relever sur la console locale l’empreinte SHA-256 du certificat avec `openssl x509 -in /etc/panneau/tls.crt -noout -fingerprint -sha256`. Depuis le réseau de gestion, lancer `python3 test_https.py ADRESSE EMPREINTE` en remplaçant les paramètres par l’adresse privée et la valeur hexadécimale après le signe égal. L’option `--forward PORT` vise le port local redirigé vers la machine virtuelle. L’outil compare le certificat, vérifie le formulaire et les en-têtes puis contrôle les refus d’accès à l’état, à l’accueil interne et à la console distante. Une empreinte obtenue depuis la seule connexion examinée mesure la stabilité du certificat et ne prouve pas l’identité de l’équipement.

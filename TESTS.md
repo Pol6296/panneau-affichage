@@ -1,0 +1,74 @@
+# Rapport de qualification • 18 décembre 2026
+
+**Décision du 18 décembre 2026 • usage interne en machine virtuelle uniquement.** Essais sur disques virtuels jetables. Aucun effacement ni redémarrage du boîtier de référence. L’audit a porté sur le matériel, le démarrage, les fichiers de programme, les services, les réseaux et les dépendances. Aucun examen exhaustif des secrets ni de tous les journaux privés.
+
+## Environnement et portée
+
+- Construction sous Debian 13 dans QEMU sur Windows. Accélération logicielle, réseau restreint, contrôleur de disque VirtIO. Les archives sont fournies à la machine de construction sur disque virtuel. Aucun disque physique présenté.
+- Source Debian Live standard 13.8.0 amd64. Vérification SHA-512 de cette image et de l’image Debian générique de construction. Version 1.5.6 de xorriso. Contrôle de signature InRelease par sqv et comparaison de l’empreinte de Packages.xz. Les 147 fichiers supplémentaires ont été comparés aux empreintes de l’index. La signature de la liste des images Live reste à valider indépendamment avant diffusion.
+- Version du noyau Live 6.12.117, Chromium 156.0.8078.79, OpenVPN 2.6.14 révision Debian 13u3. La référence utilise des révisions plus récentes. Ne pas traiter la base hors ligne comme un miroir de sécurité à jour.
+- Contrôles en dehors de la VM sous Python 3.14 et Chrome 159. L’essai de l’interface simule les services. Le client de test Flask exécute le code web avec un répertoire temporaire, un fuseau de test et des secrets aléatoires. Il ne valide pas le serveur HTTPS réel.
+
+## Résultats acquis
+
+| Vérification | Résultat et limites |
+|---|---|
+| Exploitabilité du dépôt | Scripts Python compilés, paquet générique construit sans lecture des données client. La reconstruction native de bout en bout par build.sh dans une seconde VM reste à répéter. |
+| Sélection de disque | Deux tests unitaires réussis. Rejet des disques amovibles, montés, trop petits, en usage complexe ou remplacés. Vérification d’une réponse négative et d’un chemin erroné. |
+| Authentification et données | Comptes incorrects refusés, connexion valide acceptée, requêtes anonymes et requêtes de modification sans jeton refusées. Identifiants dans un lien et zoom invalide refusés. Site ajouté avec zoom 100 %, relu depuis le fichier. |
+| Premier assistant web | Formulaire de connexion et parcours vers le premier site web testés avec données simulées aux largeurs 390 et 1 366 pixels, sans erreur JavaScript relevée. |
+| Version candidate 1 | Noyau chargé en mode classique et UEFI. Le raccourci de montage Debian n’exécutait pas le script. Lancement manuel dans la VM classique. Disque VirtIO de 24 Gio confirmé, partitionné et formaté, copie de la racine et lecture des 147 archives locales. |
+| Version candidate 2 | Les deux modes ont lancé le système Live. Déclenchement du service corrigé. Refus de l’exécution directe du fichier sous /run, confirmé par le code 203/EXEC. Lancement explicite par le shell testé sur console locale. |
+| Données | Contrôle d’une liste positive de fichiers de programme et recherche de marqueurs connus. Pas de profil VPN, navigateur, clé privée de production ou état client dans les fichiers retenus. Ne vaut pas expertise forensique du système installé. |
+
+## Version 0.1.0-rc3 et essais complémentaires
+
+Image de 2 220 818 432 octets. Empreinte SHA-256 de référence interne, à conserver dans un registre de confiance avant toute distribution.
+
+```
+9c1ddf7f9cfcfce77bedc532275567510ac87a60d5df5444fb4f81f82ffd65f9
+```
+
+| Vérification | Résultat observé |
+|---|---|
+| Version candidate 1, fin du parcours manuel | Installation sur le disque virtuel, demande de redémarrage, puis démarrage en mode classique sans l’image. Chromium affiche « Panneau prêt » et l’adresse locale. Réponse 200 de la page web avec formulaire de connexion. Cette étape ne teste pas le lancement automatique de la version 1. |
+| Version candidate 3, structure | Vérification globale avec Python et pycdlib. Les 149 empreintes du manifeste interne concordent. Les deux menus appellent le point d’entrée prévu. Comparaison exacte avec les fichiers install.py, hook et files.tar de construction. |
+| Démarrage automatique | En mode classique et en mode UEFI, la version 3 arrive sans saisie au choix du disque. Aucun disque choisi par défaut. Les deux premières machines ont été arrêtées à cette étape. |
+| Périmètre du paquet | Trois essais dans une copie temporaire. Les 31 fichiers attendus sont acceptés. Un fichier fictif auth.json en plus ou un fichier de programme manquant bloque la création. Le garde-fou ajouté au dépôt reproduit le même files.tar que celui de l’image. |
+| Canal applicatif hors ligne | Cinq tests unitaires avec une paire Ed25519 éphémère, Python 3.14 et cryptography 50.0.0. Lot valide accepté. Clé incorrecte, manifeste modifié, archive modifiée, période invalide et compteurs incompatibles rejetés. Aucun déploiement, aucune migration de données, aucune clé commerciale créée. |
+
+### Installation de la version 3 en mode UEFI
+
+Le troisième essai sur disque vierge de 24 Gio a utilisé le mode réseau automatique, un clavier français, deux comptes distincts et aucun accès SSH. Le poste de test a envoyé les touches à la console virtuelle et validé explicitement la cible /dev/vda. Copie du système, installation des paquets locaux et arrêt pour redémarrage observés. Le système Live a signalé un périphérique de boucle occupé (/dev/loop0) lors de son arrêt et a affiché une demande de retrait du média. Le processus QEMU a quitté avec le code 0 avant la prise en compte de la touche Entrée. La continuité du redémarrage sur matériel reste à contrôler. Les deux étapes sont séparées dans le banc de test afin de retirer l’image avant le démarrage sur disque.
+
+Les essais sur machines virtuelles reposent sur QEMU en émulation logicielle, deux processeurs virtuels et 2 800 Mio de mémoire. Les terminaux de test ne partagent aucun disque client. Les mots de passe de démonstration sont aléatoires et ne sont pas livrés. Les tests réseau passent par un transfert de port limité à la boucle locale du poste de test.
+
+### Démarrage du disque et accès web
+
+En mode UEFI, le micrologiciel virtuel a chargé GRUB sur le disque seul. Le réseau automatique a fourni une adresse privée. Chromium a affiché « Panneau prêt » avec le port 8443. La réponse web obtenue par la sonde de la machine virtuelle contient le formulaire de connexion et le code 200. Une tentative de sonde depuis un processus isolé distinct a expiré. Les contrôles suivants ont donc été lancés dans le même environnement que l’émulateur. Cela ne qualifie pas un accès depuis le réseau physique du client.
+
+![Premier démarrage de la machine de test](accueil-uefi.png)
+
+Après arrêt de l’émulateur, le même disque, sans le support d’installation, a démarré en mode classique. Chromium a affiché à nouveau l’adresse de gestion. L’outil test_https.py a obtenu les résultats suivants en connexion chiffrée TLS 1.3. La valeur de comparaison a été lue lors d’une première connexion locale. L’identité de la machine doit encore être validée par un canal indépendant.
+
+| Contrôle | Attendu | Observé |
+|---|---|---|
+| Empreinte volontairement incorrecte | Arrêt avant requête web | Refus confirmé |
+| / | 200, formulaire et en-têtes de protection | Conforme |
+| /internal/welcome | 403, réservé au lecteur | Conforme |
+| /api/state | 401, connexion requise | Conforme |
+| /novnc/vnc.html | 401, connexion requise | Conforme |
+
+Un avertissement du générateur de service SSH relatif au périphérique virtuel AF_VSOCK apparaît au démarrage. Il n’a pas bloqué le serveur web. Aucun accès SSH n’a été demandé. La connexion à distance avec clé reste à vérifier. Les redémarrages de laboratoire ne constituent pas une recette de persistance des médias ni des réglages utilisateur.
+
+## Protocole reproductible avant validation client
+
+1. Sur une VM Debian 13 dédiée, reconstruire avec le guide principal. Comparer les inventaires et contrôler l’ISO avec `python3 verify_iso.py panneau-0.1.0-rc3-amd64.iso`. Exécuter `python3 -B test_install.py` et, après installation des modules Python de l’application, `python3 -B test_app.py`.
+2. Créer deux VM distinctes d’au moins 4 Gio, 2 cœurs, 32 Go et une carte réseau sur un commutateur interne. Configuration classique pour la première et UEFI sans démarrage sécurisé pour la deuxième. Retirer tout support partagé et toute route vers la production. Faire un instantané.
+3. Démarrer depuis l’ISO sans Internet. Contrôler le refus d’un mauvais disque et restaurer l’instantané. Faire ensuite une installation complète autorisée sur le seul disque vide. Tester un serveur d’adresses local puis une adresse fixe sur la seconde VM. Vérifier masque, passerelle, résolution des noms et absence de trafic externe indispensable.
+4. Redémarrer sans l’ISO. Vérifier qu’aucun utilisateur Live ne subsiste et que la session graphique ouvre le navigateur. Contrôler l’adresse affichée, l’empreinte du certificat, la connexion au panneau et les services selon ADMIN.md. Tester depuis un second sous-réseau non autorisé.
+5. Sur deux installations neuves, comparer sans publier les valeurs les numéros de série, les identifiants machine, les empreintes des clés SSH et les certificats. Vérifier les listes vides, l’absence d’anciens cookies et de profils, l’absence de mot de passe commun et de règle administrateur sans mot de passe héritée.
+6. Ajouter une image, une vidéo longue, un site, un tableau Grafana de laboratoire et un VPN de test. Vérifier rotation, zoom, lecture complète, connexion, console, graphiques et planning y compris minuit et changement d’heure. Redémarrer trois fois et comparer les réglages persistés.
+7. Sur un instantané, simuler un dépôt système indisponible, une mise à jour concurrente, un paquet non authentifié et un manque d’espace. Contrôler la conservation des données après installation et le retour arrière. Refaire la recette pour le futur canal applicatif, avec une signature invalide puis une panne après bascule.
+8. Sur un disque de rechange, restaurer une sauvegarde chiffrée, contrôler l’intégrité et documenter le délai. Répéter une remise à zéro après révocation des accès. Vérifier l’absence des données précédentes. Aucune fonction de réinitialisation en un clic n’est qualifiée.
+9. Refaire sur clé USB et matériel réel, avec carte réseau filaire puis sans fil. Tester réveil, commandes d’écran et remontée d’état avec les adaptateurs cibles. Mesurer les températures, le décodage vidéo, les erreurs et la mémoire pendant 72 h. Bloquer la vente si un test critique échoue ou manque.
