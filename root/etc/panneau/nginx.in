@@ -1,0 +1,59 @@
+user www-data;
+worker_processes 1;
+pid /run/panneau-nginx.pid;
+error_log /var/log/panneau-nginx-error.log warn;
+events { worker_connections 128; }
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+    access_log off;
+    limit_req_zone $binary_remote_addr zone=panneau_login:1m rate=10r/m;
+    server {
+        listen @@IP@@:8443 ssl;
+        server_name @@IP@@;
+        if ($host != @@IP@@) { return 444; }
+        ssl_certificate /etc/panneau/tls.crt;
+        ssl_certificate_key /etc/panneau/tls.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        allow @@LAN@@;
+        deny all;
+        client_max_body_size 1024m;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options DENY always;
+        add_header Referrer-Policy no-referrer always;
+        location ^~ /internal/ { return 403; }
+        location = /api/login {
+            limit_req zone=panneau_login burst=5 nodelay;
+            proxy_pass http://127.0.0.1:8089;
+            proxy_set_header Host $host;
+        }
+        location = /_vnc_auth {
+            internal;
+            proxy_pass http://127.0.0.1:8089/api/console/auth;
+            proxy_pass_request_body off;
+            proxy_set_header Content-Length "";
+            proxy_set_header Cookie $http_cookie;
+        }
+        location = /console/socket {
+            if ($http_origin != "https://@@IP@@:8443") { return 403; }
+            auth_request /_vnc_auth;
+            proxy_pass http://unix:/run/panneau-remote/proxy.sock:/;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection "upgrade";
+            proxy_read_timeout 60s;
+            proxy_send_timeout 60s;
+            proxy_buffering off;
+        }
+        location /novnc/ {
+            auth_request /_vnc_auth;
+            alias /usr/share/novnc/;
+            autoindex off;
+        }
+        location / {
+            proxy_pass http://127.0.0.1:8089;
+            proxy_set_header Host $host;
+            proxy_read_timeout 120s;
+        }
+    }
+}

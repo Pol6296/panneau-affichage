@@ -1,0 +1,11 @@
+*.iso
+*.iso.sha256
+*.part
+__pycache__/
+debs/
+files.tar
+*.pem
+*.key
+*.ovpn
+*.qcow2
+*.raw

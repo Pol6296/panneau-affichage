@@ -1,0 +1,18 @@
+[Unit]
+Description=Affichage - panneau-remote
+After=panneau-vnc.service
+Requires=panneau-vnc.service
+[Service]
+Type=simple
+User=panneau
+Group=www-data
+UMask=0007
+RuntimeDirectory=panneau-remote
+RuntimeDirectoryMode=0750
+ExecStart=/usr/bin/websockify --unix-listen=/run/panneau-remote/proxy.sock --unix-listen-mode=0660 --unix-target=/run/panneau-vnc/rfb.sock
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+RestrictAddressFamilies=AF_UNIX
+[Install]
+WantedBy=multi-user.target

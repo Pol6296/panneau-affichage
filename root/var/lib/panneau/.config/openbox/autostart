@@ -1,0 +1,2 @@
+/opt/panneau/panneau-kiosk.sh &
+(sleep 5; /usr/bin/python3 /opt/panneau/pointer-corner.py) &

@@ -1,0 +1,10 @@
+[Unit]
+Description=Adresse locale du panneau
+After=NetworkManager.service nftables.service
+Requires=nftables.service
+[Service]
+ExecStart=/usr/local/sbin/panneau-network
+Restart=on-failure
+RestartSec=8
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,431 @@
+#!/usr/bin/python3
+"""Root-owned VPN helper. Only a restrictive, split-tunnel subset is accepted."""
+import ipaddress
+import json
+import os
+import re
+import shlex
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+from pathlib import Path
+
+BASE = Path('/etc/panneau-vpn')
+ALLOWED = {'client','tls-client','nobind','persist-key','persist-tun','remote','remote-random',
+           'remote-cert-tls','verify-x509-name','dev','proto','resolv-retry','connect-retry',
+           'connect-timeout','auth','cipher','data-ciphers','data-ciphers-fallback','key-direction',
+           'tls-version-min','tls-cipher','tls-ciphersuites','verb','mute','reneg-sec','keepalive',
+           'ping','ping-restart','explicit-exit-notify','auth-retry','auth-nocache','pull'}
+FILES = {'ca', 'cert', 'key', 'tls-auth', 'tls-crypt', 'tls-crypt-v2'}
+BARE = {'client','tls-client','nobind','persist-key','persist-tun','remote-random','auth-nocache','pull'}
+
+def fail(message):
+    raise ValueError(message)
+
+def checked_pem(text):
+    lines=text.splitlines()
+    inside=False; blocks=0
+    for line in lines:
+        value=line.strip()
+        if not value or value.startswith('#'): continue
+        if re.fullmatch(r'-----BEGIN [A-Za-z0-9][A-Za-z0-9 -]*-----',value):
+            if inside: fail('Fichier de certificat ou clé invalide.')
+            inside=True; blocks+=1
+        elif re.fullmatch(r'-----END [A-Za-z0-9][A-Za-z0-9 -]*-----',value):
+            if not inside: fail('Fichier de certificat ou clé invalide.')
+            inside=False
+        elif not inside or not re.fullmatch(r'[A-Za-z0-9+/=]+',value):
+            fail('Fichier de certificat ou clé invalide.')
+    if inside or not blocks: fail('Fichier de certificat ou clé invalide.')
+    return '\n'.join(lines)
+
+def check_remotes(routes, remotes):
+    for host in remotes:
+        try: addresses=socket.getaddrinfo(host,None,socket.AF_INET,socket.SOCK_DGRAM)
+        except OSError: fail('Le nom du serveur VPN ne peut pas être résolu avant la connexion.')
+        if any(ipaddress.ip_address(row[4][0]) in net for row in addresses for net in routes):
+            fail('Un réseau VPN inclut l’adresse du serveur VPN ; connexion refusée.')
+
+def check_routes(routes):
+    if not isinstance(routes, list) or not 1 <= len(routes) <= 16:
+        fail('Indiquez entre 1 et 16 réseaux IPv4 distants en notation CIDR.')
+    existing=json.loads(subprocess.check_output(['/usr/sbin/ip','-j','route','show','table','all'],text=True))
+    local=[]
+    for row in existing:
+        dest=row.get('dst','default')
+        if dest=='default' or ':' in dest:
+            continue
+        try: local.append(ipaddress.ip_network(dest,strict=False))
+        except ValueError: continue
+    result=[]
+    for value in routes:
+        try: net=ipaddress.ip_network(value,strict=True)
+        except (ValueError,TypeError): fail('Un réseau CIDR est invalide.')
+        if net.version != 4 or net.prefixlen < 8 or net.is_loopback or net.is_link_local or net.is_multicast:
+            fail('Réseau refusé : seules les routes IPv4 précises et non locales sont autorisées.')
+        if any(net.overlaps(x) for x in local if x.version==4):
+            fail('Un réseau demandé chevauche une route existante ; connexion refusée pour protéger l’accès local.')
+        if net not in result: result.append(net)
+    return result
+
+def parse_profile(text, files, username, password):
+    if not isinstance(text,str) or len(text.encode()) > 1024*1024 or '\x00' in text:
+        fail('Fichier OpenVPN invalide ou trop volumineux.')
+    if not isinstance(files,dict) or len(files)>10:
+        fail('Fichiers associés invalides.')
+    if any(not isinstance(k,str) or not isinstance(v,str) or len(v.encode())>1024*1024 or '\x00' in v for k,v in files.items()):
+        fail('Fichier associé invalide ou trop volumineux.')
+    if any('/' in x or '\\' in x or x in ('.','..') for x in files):
+        fail('Les fichiers associés doivent avoir un nom simple.')
+    output=[]; lines=text.splitlines(); i=0; remotes=[]; tls_verified=False; identity_verified=False; has_ca=False; credentials=False; dev=False
+    while i < len(lines):
+        line=lines[i].strip(); i+=1
+        if not line or line.startswith(('#',';')): continue
+        if line.startswith('<'):
+            match=re.fullmatch(r'<([a-z0-9-]+)>',line,re.I)
+            if not match or match.group(1).lower() not in FILES:
+                fail('Bloc intégré non pris en charge dans le profil.')
+            tag=match.group(1).lower(); block=[]
+            if tag == 'ca': has_ca=True
+            while i<len(lines) and lines[i].strip().lower()!='</'+tag+'>':
+                if lines[i].lstrip().startswith('<'): fail('Bloc intégré invalide.')
+                block.append(lines[i]); i+=1
+            if i>=len(lines): fail('Bloc intégré non fermé.')
+            i+=1
+            output.extend(['<'+tag+'>',checked_pem('\n'.join(block)),'</'+tag+'>'])
+            continue
+        try: parts=shlex.split(line,comments=True,posix=True)
+        except ValueError: fail('Syntaxe OpenVPN invalide.')
+        if not parts: continue
+        opt=parts[0].lower().lstrip('-'); args=parts[1:]
+        if opt in FILES:
+            if len(args)!=1 or args[0] not in files: fail('Un certificat ou fichier de clé associé manque.')
+            if opt == 'ca': has_ca=True
+            output.extend(['<'+opt+'>',checked_pem(files[args[0]]),'</'+opt+'>']); continue
+        if opt == 'auth-user-pass':
+            if len(args)>1: fail('Option d’authentification invalide.')
+            credentials=True
+            output.append('auth-user-pass /etc/panneau-vpn/active/auth.txt'); continue
+        if opt not in ALLOWED: fail('Option OpenVPN non prise en charge : '+re.sub(r'[^a-z0-9-]','',opt)[:40])
+        if opt in BARE and args: fail('Une option OpenVPN contient des paramètres inattendus.')
+        if opt not in BARE and not 1 <= len(args) <= 3: fail('Une option OpenVPN est incomplète.')
+        if opt == 'verify-x509-name':
+            if not 1 <= len(args) <= 2 or not args[0] or len(args[0]) > 253 or not args[0].isprintable():
+                fail('Nom de certificat invalide pour verify-x509-name.')
+            if len(args) == 2 and args[1] not in ('name', 'name-prefix', 'subject'):
+                fail('Mode de vérification du nom de certificat non pris en charge.')
+            value = '"' + args[0].replace('\\', '\\\\').replace('"', '\\"') + '"'
+            output.append('verify-x509-name ' + value + ((' ' + args[1]) if len(args) == 2 else ''))
+            if len(args) == 1 or args[1] in ('name', 'subject'): identity_verified=True
+            continue
+        if any(not re.fullmatch(r'[A-Za-z0-9._:/@+=,-]{1,253}',arg) for arg in args):
+            fail('Option OpenVPN « '+opt+' » : caractère non pris en charge dans un paramètre. Aucune valeur sensible n’est affichée.')
+        if opt=='remote':
+            if len(args)<2 or not re.fullmatch(r'[A-Za-z0-9.-]+',args[0]) or not args[1].isdigit() or not 1<=int(args[1])<=65535:
+                fail('Adresse ou port du serveur VPN invalide.')
+            remotes.append(args[0])
+            if len(args)==3 and args[2] not in ('udp','udp4','tcp','tcp4','tcp-client','tcp4-client'):
+                fail('Protocole VPN non pris en charge.')
+        if opt=='dev':
+            if len(args)!=1 or not re.fullmatch(r'tun[0-9]*',args[0]): fail('Seule une interface tun est acceptée.')
+            dev=True
+        if opt=='proto' and (len(args)!=1 or args[0] not in ('udp','udp4','tcp','tcp4','tcp-client','tcp4-client')):
+            fail('Protocole VPN non pris en charge.')
+        if opt=='verb' and (len(args)!=1 or args[0] not in ('0','1','2','3')):
+            fail('Le niveau de journalisation VPN doit être compris entre 0 et 3.')
+        if opt=='remote-cert-tls':
+            if args!=['server']: fail('La vérification du certificat serveur est obligatoire.')
+            tls_verified=True
+        output.append(' '.join([opt]+args))
+    if not remotes or not dev or not has_ca or not (tls_verified or identity_verified):
+        fail('Le profil doit préciser remote, dev tun, une CA et une vérification du certificat serveur.')
+    if credentials and (not username or not password or '\n' in username or '\n' in password or '\r' in username or '\r' in password):
+        fail('L’identifiant et le mot de passe VPN sont nécessaires et doivent tenir sur une ligne.')
+    if len(username)>1024 or len(password)>1024: fail('Identifiants trop longs.')
+    return output, credentials, remotes
+
+def configure_auto(auto):
+    drop=Path('/etc/systemd/system/panneau-vpn.service.d')
+    drop.mkdir(mode=0o755,parents=True,exist_ok=True)
+    (drop/'restart.conf').write_text('[Service]\nRestart='+('on-failure' if auto else 'no')+'\n')
+    subprocess.run(['/usr/bin/systemctl','daemon-reload'],check=True,stdout=subprocess.DEVNULL)
+    marker=BASE/'autostart'
+    if auto:
+        marker.touch(mode=0o600,exist_ok=True)
+    else:
+        marker.unlink(missing_ok=True)
+
+def import_profile():
+    raw=sys.stdin.buffer.read(4*1024*1024+1)
+    if len(raw)>4*1024*1024: fail('Import trop volumineux.')
+    payload=json.loads(raw)
+    active=subprocess.run(['/usr/bin/systemctl','is-active','--quiet','panneau-vpn.service']).returncode==0
+    if active: fail('Déconnectez le VPN avant de remplacer son profil.')
+    routes=check_routes(payload.get('routes'))
+    user=str(payload.get('username','')); password=str(payload.get('password',''))
+    lines,credentials,remotes=parse_profile(payload.get('profile'),payload.get('files',{}),user,password)
+    check_remotes(routes,remotes)
+    auto=payload.get('auto') is True
+    BASE.mkdir(mode=0o700,parents=True,exist_ok=True)
+    temp=Path(tempfile.mkdtemp(prefix='.import-',dir=BASE))
+    try:
+        text='\n'.join(lines+['route-nopull','auth-nocache']+
+             ([] if auto else ['connect-retry-max 1'])+
+             ['route '+str(n.network_address)+' '+str(n.netmask)+' vpn_gateway' for n in routes])+'\n'
+        (temp/'client.conf').write_text(text,encoding='utf-8')
+        (temp/'routes.json').write_text(json.dumps([str(n) for n in routes]))
+        (temp/'remotes.json').write_text(json.dumps(remotes))
+        if credentials: (temp/'auth.txt').write_text(user+'\n'+password+'\n',encoding='utf-8')
+        for f in temp.iterdir(): os.chmod(f,0o600)
+        current=BASE/'active'
+        if current.exists():
+            backup=BASE/('backup-'+str(time.time_ns()))
+            os.rename(current,backup)
+        os.rename(temp,current)
+        configure_auto(auto)
+    finally:
+        if temp.exists(): shutil.rmtree(temp)
+    print('Profil enregistré. Les routes ont été limitées aux réseaux indiqués.')
+
+def profile_auto(folder):
+    meta=json.loads((folder/'meta.json').read_text(encoding='utf-8'))
+    return meta.get('auto', 'connect-retry-max 1' not in (folder/'client.conf').read_text().splitlines()) is True
+
+def edit_profile(payload):
+    ident=payload.get('id','')
+    if not isinstance(ident,str) or not re.fullmatch(r'[0-9a-f]{32}',ident): fail('Profil invalide.')
+    folder=BASE/'profiles'/ident
+    if not (folder/'client.conf').is_file(): fail('Profil introuvable.')
+    if subprocess.run(['/usr/bin/systemctl','is-active','--quiet','panneau-vpn.service']).returncode==0:
+        fail('Déconnectez le VPN avant de modifier un profil.')
+    name=payload.get('name','')
+    if not isinstance(name,str) or not name.strip() or len(name)>80 or any(ord(c)<32 for c in name):
+        fail('Nom de profil invalide.')
+    routes=check_routes(payload.get('routes'))
+    auto=payload.get('auto') is True
+    auth=folder/'auth.txt'
+    old=auth.read_text(encoding='utf-8').splitlines() if auth.exists() else []
+    user=payload.get('username','') or (old[0] if len(old)==2 else '')
+    password=payload.get('password','') or (old[1] if len(old)==2 else '')
+    for value in (user,password):
+        if not isinstance(value,str) or len(value)>1024 or any(c in value for c in ('\r','\n','\x00')):
+            fail('Identifiants invalides.')
+    profile=payload.get('profile')
+    if profile is not None:
+        lines,credentials,remotes=parse_profile(profile,payload.get('files',{}),user,password)
+        lines=[line for line in lines if line not in ('auth-nocache','route-nopull')]
+    else:
+        if payload.get('files'): fail('Sélectionnez aussi un fichier .ovpn de remplacement.')
+        lines=[line for line in (folder/'client.conf').read_text(encoding='utf-8').splitlines()
+               if not line.startswith(('route ','connect-retry-max ')) and line not in ('route-nopull','auth-nocache')]
+        credentials=auth.exists()
+        remotes=json.loads((folder/'remotes.json').read_text())
+        if not credentials and (payload.get('username') or payload.get('password')):
+            fail('Ce profil ne demande pas d’identifiants. Importez un .ovpn adapté.')
+    if credentials and (not user or not password): fail('Identifiant et mot de passe nécessaires.')
+    check_remotes(routes,remotes)
+    temp=Path(tempfile.mkdtemp(prefix='.edit-',dir=BASE))
+    try:
+        text='\n'.join(lines+['route-nopull','auth-nocache']+([] if auto else ['connect-retry-max 1'])+
+             ['route '+str(n.network_address)+' '+str(n.netmask)+' vpn_gateway' for n in routes])+'\n'
+        (temp/'client.conf').write_text(text,encoding='utf-8')
+        (temp/'routes.json').write_text(json.dumps([str(n) for n in routes]))
+        (temp/'remotes.json').write_text(json.dumps(remotes))
+        (temp/'meta.json').write_text(json.dumps({'name':name.strip(),'auto':auto},ensure_ascii=False),encoding='utf-8')
+        if credentials: (temp/'auth.txt').write_text(user+'\n'+password+'\n',encoding='utf-8')
+        for f in temp.iterdir(): os.chmod(f,0o600)
+        backups=BASE/'profile-backups';backups.mkdir(mode=0o700,exist_ok=True)
+        backup=backups/(ident+'-'+str(time.time_ns()))
+        os.rename(folder,backup)
+        try: os.rename(temp,folder)
+        except OSError:
+            os.rename(backup,folder)
+            raise
+    finally:
+        if temp.exists(): shutil.rmtree(temp)
+    print('Profil modifié. Sélectionnez-le de nouveau pour appliquer la configuration.')
+
+def main():
+    if len(sys.argv)!=2: fail('Commande invalide.')
+    action=sys.argv[1]
+    if action=='profiles':
+        profiles=BASE/'profiles'
+        result=[]
+        if profiles.exists():
+            for entry in profiles.iterdir():
+                try:
+                    meta=json.loads((entry/'meta.json').read_text())
+                    if re.fullmatch(r'[0-9a-f]{32}',entry.name): result.append({'id':entry.name,'name':meta['name'],'routes':json.loads((entry/'routes.json').read_text()),'auto':profile_auto(entry),'credentials':(entry/'auth.txt').exists()})
+                except (OSError,ValueError,KeyError): pass
+        print(json.dumps(result,ensure_ascii=False))
+    elif action=='save-profile':
+        data=json.loads(sys.stdin.buffer.read(4096)); name=str(data.get('name','')).strip()
+        if not name or len(name)>80 or any(ord(c)<32 for c in name): fail('Nom de profil invalide.')
+        active=BASE/'active'
+        if not (active/'client.conf').exists(): fail('Importez d’abord un profil.')
+        profiles=BASE/'profiles'; profiles.mkdir(mode=0o700,parents=True,exist_ok=True)
+        ident=uuid.uuid4().hex; dest=profiles/ident
+        shutil.copytree(active,dest)
+        (dest/'meta.json').write_text(json.dumps({'name':name,'auto':(BASE/'autostart').exists()},ensure_ascii=False),encoding='utf-8')
+        os.chmod(dest/'meta.json',0o600)
+        (active/'profile-id').write_text(ident)
+        os.chmod(active/'profile-id',0o600)
+        print(json.dumps({'id':ident,'name':name},ensure_ascii=False))
+    elif action=='edit-profile':
+        raw=sys.stdin.buffer.read(4*1024*1024+1)
+        if len(raw)>4*1024*1024: fail('Profil trop volumineux.')
+        edit_profile(json.loads(raw))
+    elif action in ('auto-on','auto-off'):
+        active=BASE/'active'
+        ident=(active/'profile-id').read_text().strip()
+        if not re.fullmatch(r'[0-9a-f]{32}',ident): fail('Enregistrez le profil actif avant de modifier son démarrage.')
+        folder=BASE/'profiles'/ident
+        for name in ('client.conf','auth.txt','routes.json','remotes.json'):
+            a,b=active/name,folder/name
+            if a.exists()!=b.exists() or (a.exists() and a.read_bytes()!=b.read_bytes()):
+                fail('Le profil contient des modifications en attente ; appliquez-les avant de changer le démarrage.')
+        auto=action=='auto-on'
+        backup=BASE/'profile-backups'/('autostart-'+str(time.time_ns()))
+        backup.mkdir(mode=0o700,parents=True)
+        shutil.copy2(active/'client.conf',backup/'active-client.conf')
+        shutil.copy2(folder/'client.conf',backup/'profile-client.conf')
+        shutil.copy2(folder/'meta.json',backup/'meta.json')
+        lines=[line for line in (active/'client.conf').read_text().splitlines() if not line.startswith('connect-retry-max ')]
+        if not auto: lines.append('connect-retry-max 1')
+        config='\n'.join(lines)+'\n'
+        meta=json.loads((folder/'meta.json').read_text(encoding='utf-8'));meta['auto']=auto
+        for path,content in ((active/'client.conf',config),(folder/'client.conf',config),(folder/'meta.json',json.dumps(meta,ensure_ascii=False))):
+            fd,tmp=tempfile.mkstemp(prefix='.auto-',dir=path.parent)
+            with os.fdopen(fd,'w',encoding='utf-8') as f: f.write(content)
+            os.chmod(tmp,0o600);os.replace(tmp,path)
+        configure_auto(auto)
+        print('Démarrage automatique '+('activé' if auto else 'désactivé')+'.')
+    elif action=='change-password':
+        data=json.loads(sys.stdin.buffer.read(8192)); ident=data.get('id',''); password=data.get('password','')
+        if not isinstance(ident,str) or not re.fullmatch(r'[0-9a-f]{32}',ident): fail('Profil invalide.')
+        if not isinstance(password,str) or not password or len(password)>1024 or any(c in password for c in ('\r','\n','\x00')): fail('Mot de passe invalide.')
+        path=BASE/'profiles'/ident/'auth.txt'
+        if not path.is_file(): fail('Ce profil ne possède pas de fichier d’authentification utilisateur.')
+        lines=path.read_text(encoding='utf-8').splitlines()
+        if len(lines)!=2 or not lines[0]: fail('Fichier d’authentification invalide.')
+        fd,tmp=tempfile.mkstemp(prefix='.auth-',dir=path.parent)
+        try:
+            with os.fdopen(fd,'w',encoding='utf-8') as f: f.write(lines[0]+'\n'+password+'\n')
+            os.chmod(tmp,0o600);os.replace(tmp,path)
+        finally:
+            if os.path.exists(tmp): os.unlink(tmp)
+        print('Mot de passe du profil enregistré ; sélectionnez le profil après déconnexion pour l’utiliser.')
+    elif action=='select-profile':
+        data=json.loads(sys.stdin.buffer.read(4096)); ident=data.get('id','')
+        if not isinstance(ident,str) or not re.fullmatch(r'[0-9a-f]{32}',ident): fail('Profil invalide.')
+        if subprocess.run(['/usr/bin/systemctl','is-active','--quiet','panneau-vpn.service']).returncode==0: fail('Déconnectez le VPN avant de changer de profil.')
+        src=BASE/'profiles'/ident
+        if not (src/'client.conf').is_file(): fail('Profil introuvable.')
+        routes=check_routes(json.loads((src/'routes.json').read_text()))
+        check_remotes(routes,json.loads((src/'remotes.json').read_text()))
+        temp=Path(tempfile.mkdtemp(prefix='.selection-',dir=BASE))
+        try:
+            for name in ('client.conf','routes.json','remotes.json','auth.txt'):
+                if (src/name).is_file(): shutil.copy2(src/name,temp/name)
+            if (BASE/'active').exists(): os.rename(BASE/'active',BASE/('backup-'+str(time.time_ns())))
+            (temp/'profile-id').write_text(ident)
+            os.chmod(temp/'profile-id',0o600)
+            os.rename(temp,BASE/'active')
+            configure_auto(profile_auto(src))
+        finally:
+            if temp.exists(): shutil.rmtree(temp)
+        print('Profil sélectionné. Les réglages de reconnexion du profil ont été appliqués.')
+    elif action=='import': import_profile()
+    elif action=='connect':
+        routes=json.loads((BASE/'active'/'routes.json').read_text())
+        routes=check_routes(routes)
+        check_remotes(routes,json.loads((BASE/'active'/'remotes.json').read_text()))
+        subprocess.run(['/usr/bin/systemctl','start','panneau-vpn.service'],check=True)
+        print('Démarrage du VPN demandé.')
+    elif action=='check':
+        routes=check_routes(json.loads((BASE/'active'/'routes.json').read_text()))
+        check_remotes(routes,json.loads((BASE/'active'/'remotes.json').read_text()))
+    elif action=='disconnect':
+        subprocess.run(['/usr/bin/systemctl','stop','panneau-vpn.service'],check=True)
+        print('VPN déconnecté.')
+    elif action=='status':
+        configured=(BASE/'active'/'client.conf').exists()
+        active=subprocess.run(['/usr/bin/systemctl','is-active','--quiet','panneau-vpn.service']).returncode==0
+        enabled=(BASE/'autostart').exists()
+        routed=False; routes=[]
+        if configured and active:
+            routes=json.loads((BASE/'active'/'routes.json').read_text())
+            routed=True
+            for entry in routes:
+                network=ipaddress.ip_network(entry)
+                target=str(network.network_address+1 if network.num_addresses>1 else network.network_address)
+                probe=subprocess.run(['/usr/sbin/ip','-j','route','get',target],capture_output=True,text=True)
+                try: result=json.loads(probe.stdout)
+                except ValueError: result=[]
+                if probe.returncode!=0 or not result or not str(result[0].get('dev','')).startswith('tun'):
+                    routed=False
+        failed=subprocess.run(['/usr/bin/systemctl','is-failed','--quiet','panneau-vpn.service']).returncode==0
+        events=[]
+        try:
+            journal=subprocess.run(['/usr/bin/journalctl','-u','panneau-vpn.service','-n','200','-o','json','--no-pager'],capture_output=True,text=True,timeout=5,check=True)
+            for line in journal.stdout.splitlines():
+                try:
+                    entry=json.loads(line); message=entry.get('MESSAGE',''); stamp=int(entry.get('__REALTIME_TIMESTAMP','0'))//1000000
+                    if not isinstance(message,str): continue
+                    if 'AUTH_FAILED' in message: label='Authentification refusée par le serveur'
+                    elif 'VERIFY KU ERROR' in message: label='Usage du certificat serveur refusé'
+                    elif 'VERIFY ERROR' in message: label='Vérification du certificat échouée'
+                    elif 'Initialization Sequence Completed' in message: label='Tunnel établi'
+                    elif 'TLS handshake failed' in message: label='Échec de négociation TLS'
+                    elif 'TLS key negotiation failed' in message: label='Négociation TLS sans réponse'
+                    elif 'Connection refused' in message: label='Connexion refusée par le serveur'
+                    elif 'Started panneau-vpn.service' in message: label='Service VPN démarré'
+                    elif 'Stopped panneau-vpn.service' in message: label='Service VPN arrêté'
+                    else: continue
+                    events.append({'time':stamp,'message':label})
+                except (ValueError,TypeError,json.JSONDecodeError): continue
+        except (OSError,subprocess.SubprocessError): pass
+        # An authentication failure can leave OpenVPN inactive with exit status 0.
+        last_error=None
+        for event in events:
+            label=event['message']
+            if label in ('Service VPN démarré','Tunnel établi','Service VPN arrêté'):
+                last_error=None
+            elif label in ('Authentification refusée par le serveur','Usage du certificat serveur refusé',
+                           'Vérification du certificat échouée','Échec de négociation TLS',
+                           'Négociation TLS sans réponse','Connexion refusée par le serveur'):
+                last_error=label
+        profile_name=None; profile_pending=False
+        if configured and (BASE/'profiles').exists():
+            active_dir=BASE/'active'
+            def same_profile(folder):
+                try:
+                    for name in ('client.conf','auth.txt','routes.json','remotes.json'):
+                        a,b=folder/name,active_dir/name
+                        if a.exists()!=b.exists() or (a.exists() and a.read_bytes()!=b.read_bytes()): return False
+                    return True
+                except OSError: return False
+            ident=(active_dir/'profile-id').read_text().strip() if (active_dir/'profile-id').exists() else ''
+            if re.fullmatch(r'[0-9a-f]{32}',ident):
+                folder=BASE/'profiles'/ident
+                try:
+                    profile_name=json.loads((folder/'meta.json').read_text(encoding='utf-8'))['name']
+                    profile_pending=not same_profile(folder)
+                except (OSError,ValueError,KeyError): pass
+            else:
+                matches=[folder for folder in (BASE/'profiles').iterdir() if same_profile(folder)]
+                if len(matches)==1:
+                    try: profile_name=json.loads((matches[0]/'meta.json').read_text(encoding='utf-8'))['name']
+                    except (OSError,ValueError,KeyError): pass
+        print(json.dumps({'configured':configured,'active':active,'auto':enabled,'routed':routed,'failed':failed,'last_error':last_error,'profile_name':profile_name,'profile_pending':profile_pending,'events':events[-20:]},ensure_ascii=False))
+    else: fail('Commande invalide.')
+
+if __name__=='__main__':
+    try: main()
+    except (ValueError, KeyError, OSError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
+        print(str(exc)[:240] if isinstance(exc,ValueError) else 'Opération VPN impossible ; vérifier le profil et l’état du service.',file=sys.stderr)
+        sys.exit(1)

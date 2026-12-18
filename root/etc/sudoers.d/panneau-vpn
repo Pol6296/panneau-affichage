@@ -1,0 +1,1 @@
+panneau ALL=(root) NOPASSWD: /usr/local/sbin/panneau-vpn import, /usr/local/sbin/panneau-vpn connect, /usr/local/sbin/panneau-vpn disconnect, /usr/local/sbin/panneau-vpn status, /usr/local/sbin/panneau-vpn profiles, /usr/local/sbin/panneau-vpn save-profile, /usr/local/sbin/panneau-vpn select-profile

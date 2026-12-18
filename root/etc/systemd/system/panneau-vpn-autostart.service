@@ -1,0 +1,12 @@
+[Unit]
+Description=Affichage - panneau-vpn-autostart
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/panneau-vpn/autostart
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl --no-block start panneau-vpn.service
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,14 @@
+[Unit]
+Description=Affichage - panneau-vpn
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStartPre=/usr/local/sbin/panneau-vpn check
+ExecStart=/usr/sbin/openvpn --config /etc/panneau-vpn/active/client.conf
+Restart=no
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

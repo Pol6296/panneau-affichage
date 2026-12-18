@@ -1,0 +1,32 @@
+#!/usr/bin/python3
+import ipaddress as ip,subprocess as sp,time,json,os
+from pathlib import Path as P
+def run(*a):return sp.run(a,capture_output=True,text=True)
+base=P('/etc/panneau')
+nic=(base/'interface').read_text().strip()
+last=None
+while True:
+ try:
+  addrs=json.loads(run('ip','-j','-4','addr','show','dev',nic).stdout)
+  addr=next(a for a in addrs[0]['addr_info'] if a['scope']=='global')
+  v=ip.ip_interface(f"{addr['local']}/{addr['prefixlen']}")
+  if not any(v.network.subnet_of(ip.ip_network(n)) for n in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16')):raise ValueError()
+ except (KeyError,ValueError,IndexError,StopIteration):
+  if last is not None:run('systemctl','stop','panneau-nginx')
+  last=None
+  P('/run/panneau-address').write_text('En attente d’une adresse privée')
+  time.sleep(8);continue
+ if last!=v:
+  host=os.uname().nodename
+  if not (base/'tls.key').exists():
+   sp.run(['openssl','genpkey','-algorithm','EC','-pkeyopt','ec_paramgen_curve:prime256v1','-out',str(base/'tls.key')],check=True)
+  if not (base/'tls.crt').exists() or run('openssl','x509','-in',str(base/'tls.crt'),'-noout','-checkip',str(v.ip)).stdout.find('does match')<0 or run('openssl','x509','-in',str(base/'tls.crt'),'-checkend','604800','-noout').returncode:
+   sp.run(['openssl','req','-x509','-new','-days','365','-key',str(base/'tls.key'),'-subj','/CN='+host,'-addext',f'subjectAltName=IP:{v.ip},DNS:{host}','-out',str(base/'tls.crt')],check=True)
+  (base/'nginx.conf').write_text((base/'nginx.in').read_text().replace('@@IP@@',str(v.ip)).replace('@@LAN@@',str(v.network)))
+  if not run('systemctl','restart','panneau-nginx').returncode:
+   P('/run/panneau-address').write_text('https://'+str(v.ip)+':8443')
+   last=v
+  wol=run('ethtool',nic).stdout
+  caps={'wake_possible':any('Supports Wake-on:' in l and 'g' in l.split(':')[-1] for l in wol.splitlines()),'cec_devices':[str(x) for x in P('/dev').glob('cec*')],'ddc_detected':'Display ' in run('timeout','6','ddcutil','detect','--brief').stdout,'video':[x.parent.name for x in P('/sys/class/drm').glob('*/status') if x.read_text().strip()=='connected']}
+  (base/'capabilities.json').write_text(json.dumps(caps))
+ time.sleep(12)

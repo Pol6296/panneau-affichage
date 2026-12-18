@@ -1,0 +1,18 @@
+[Unit]
+Description=Affichage - panneau-vnc
+After=display-manager.service
+Wants=display-manager.service
+[Service]
+Type=simple
+User=panneau
+Group=panneau
+UMask=0077
+RuntimeDirectory=panneau-vnc
+RuntimeDirectoryMode=0700
+ExecStart=/bin/sh -c 'exec /usr/bin/x11vnc -display :0 -auth "$$(cat /var/lib/panneau/xauthority-path)" -unixsock /run/panneau-vnc/rfb.sock -rfbport 0 -rfbportv6 0 -no6 -noipv6 -nopw -forever -shared -noremote'
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+RestrictAddressFamilies=AF_UNIX
+[Install]
+WantedBy=multi-user.target

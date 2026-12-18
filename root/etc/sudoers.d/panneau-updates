@@ -1,0 +1,1 @@
+panneau ALL=(root) NOPASSWD: /usr/bin/systemctl start --no-block panneau-updates@check.service, /usr/bin/systemctl start --no-block panneau-updates@install.service

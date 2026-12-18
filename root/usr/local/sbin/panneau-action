@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+[ "$#" -eq 1 ] || exit 2
+case "$1" in
+  reboot) exec /usr/bin/systemctl --no-block reboot ;;
+  poweroff) exec /usr/bin/systemctl --no-block poweroff ;;
+  *) exit 2 ;;
+esac

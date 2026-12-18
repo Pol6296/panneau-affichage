@@ -1,0 +1,21 @@
+[Unit]
+Description=Affichage - panneau-web
+After=network.target
+
+[Service]
+Type=simple
+User=panneau
+Group=panneau
+WorkingDirectory=/opt/panneau
+Environment=PANNEAU_DATA=/var/lib/panneau
+ExecStart=/usr/bin/python3 /opt/panneau/app.py
+Restart=always
+RestartSec=5
+UMask=0077
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/panneau /etc/panneau-vpn /etc/systemd/system/panneau-vpn.service.d
+
+[Install]
+WantedBy=multi-user.target

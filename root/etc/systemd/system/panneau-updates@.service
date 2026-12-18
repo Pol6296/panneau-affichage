@@ -1,0 +1,9 @@
+[Unit]
+Description=Affichage - panneau-updates@
+After=network.target
+[Service]
+Type=oneshot
+TimeoutStartSec=infinity
+StateDirectory=panneau-updates
+UMask=0022
+ExecStart=/usr/bin/flock -n /run/panneau-updates.lock /usr/bin/python3 -I /opt/panneau/updates.py %i
