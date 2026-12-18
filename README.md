@@ -4,7 +4,93 @@
 
 *Illustration générée pour le projet. Les interfaces et les données présentées sont fictives.*
 
-**Lot de qualification interne pour machine virtuelle.** Aucun usage client avant validation de TESTS.md. Installation destructive après confirmation. Ne jamais présenter un disque de production à l’installateur. Cette image ne constitue pas un effacement sécurisé des données antérieures.
+## Installation rapide
+
+> [!IMPORTANT]
+> La version 0.1.0-rc3 est réservée aux essais internes. Commencez par une machine virtuelle isolée. L’installation sur clé USB et mini-PC physique reste à valider.
+
+```mermaid
+flowchart LR
+    A["Image ISO vérifiée"] --> B{"Support de démarrage"}
+    B -->|Machine virtuelle| C["Lecteur virtuel"]
+    B -->|Mini-PC de test| D["Clé USB"]
+    C --> E["Assistant local"]
+    D --> E
+    E --> F["Disque interne"]
+    F --> G["Panneau prêt"]
+```
+
+### 1. Préparer le support
+
+Récupérez `panneau-0.1.0-rc3-amd64.iso` et son fichier `.sha256` auprès de l’équipe projet. L’image n’est pas incluse dans le dépôt. Pour la produire, suivez la [procédure de construction](#reconstruire-sans-le-boîtier).
+
+Dans PowerShell, ouvrez le dossier de l’image et lancez la commande suivante.
+
+```powershell
+Get-FileHash .\panneau-0.1.0-rc3-amd64.iso -Algorithm SHA256
+```
+
+Comparez le résultat à l’empreinte fournie par l’équipe. **En cas de différence, arrêtez-vous.**
+
+| Support | Préparation |
+|---|---|
+| **Machine virtuelle** · recommandé | Prévoyez 2 processeurs virtuels, 4 Gio de mémoire, un seul disque vierge de 32 Go et une carte réseau sur un réseau de test. Montez l’image dans le lecteur virtuel. |
+| **Mini-PC de test** | Écrivez l’image en mode disque sur une clé USB de 8 Go ou plus. Cette opération efface la clé. Branchez l’écran, le clavier et le câble réseau. Débranchez les autres disques. |
+
+### 2. Démarrer et répondre à l’assistant
+
+Démarrez sur le support et choisissez **Panneau - Installation locale**. Appuyez sur **Entrée** pour accepter une valeur entre crochets.
+
+| Question | Réponse conseillée pour le premier essai |
+|---|---|
+| Disque cible | Repérez le modèle, la capacité et le numéro de série si disponible. Saisissez le chemin complet proposé pour le disque vierge. |
+| Nom, langue et fuseau | Par exemple `ecran-accueil`, `fr_FR` et `Europe/Paris`. |
+| Interface et réseau | Sélectionnez la carte Ethernet reliée au réseau de gestion. Choisissez `dhcp` pour recevoir une adresse automatiquement. En mode `fixe`, renseignez l’adresse privée, le masque, la passerelle et les serveurs de noms. |
+| Comptes Linux et web | Choisissez deux mots de passe différents, chacun de 14 caractères minimum, sans deux-points. Conservez-les dans votre coffre-fort. |
+| Accès distant sécurisé (SSH) | Laissez `non` pour le premier essai. |
+
+> [!WARNING]
+> **La confirmation efface tout le disque sélectionné.** Vérifiez une dernière fois le modèle et la capacité. Saisissez la formule exacte affichée par l’assistant uniquement si vous reconnaissez le disque. En cas de doute, appuyez sur **Entrée** sans rien saisir pour annuler.
+
+### 3. Redémarrer sur le disque interne
+
+À la demande **Please remove the live-medium**, retirez la clé ou déconnectez l’image du lecteur virtuel. Appuyez sur **Entrée** si nécessaire. Si le menu d’installation revient, sélectionnez le disque interne au démarrage.
+
+L’écran doit afficher **Panneau prêt**. Relevez l’adresse complète, y compris le port `8443`.
+
+<p align="center">
+  <img src="accueil-uefi.png" width="510" alt="Premier démarrage en machine virtuelle. L’écran indique Panneau prêt et affiche l’adresse de gestion sous le titre.">
+</p>
+
+*Capture réelle du test. Utilisez l’adresse affichée sur votre propre écran.*
+
+### 4. Afficher une première image
+
+```mermaid
+flowchart LR
+    A["Poste de gestion"] -->|"Navigateur · connexion chiffrée"| B["Boîtier · port 8443"]
+    B -->|"Câble HDMI"| C["Écran de diffusion"]
+```
+
+1. Depuis un ordinateur du même sous-réseau, ouvrez l’adresse affichée. [Vérifiez l’empreinte du certificat](ADMIN.md#exploitation-locale) avant de vous connecter avec le **compte web**.
+2. Dans **Configurer le premier affichage**, choisissez **Image ou vidéo**. Si vous avez fermé l’assistant, ouvrez **Diffusion**.
+3. Sélectionnez une image JPG ou PNG, puis cliquez sur **Importer**.
+4. Choisissez **Un seul contenu**, sélectionnez l’image et cliquez sur **Appliquer sur l’écran**.
+
+**Résultat attendu** — Votre image remplace l’écran d’accueil sur le moniteur connecté au boîtier.
+
+<details>
+<summary>Pas d’adresse ou page de gestion inaccessible ?</summary>
+
+- Vérifiez le câble ou la carte virtuelle et l’attribution d’une adresse privée.
+- Vérifiez que le poste de gestion est sur le même sous-réseau et que l’adresse commence par `https://` et se termine par `:8443`.
+- Si l’empreinte du certificat diffère, interrompez la connexion et contactez le technicien. N’exposez jamais le port de gestion sur Internet.
+
+</details>
+
+[Guide d’installation détaillé](CLIENT.md) · [Administration et maintenance](ADMIN.md) · [Tests et limites de la version](TESTS.md)
+
+---
 
 ## Reconstruire sans le boîtier
 
