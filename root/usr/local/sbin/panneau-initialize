@@ -11,6 +11,7 @@ home='/var/lib/panneau'
 write(home+'/auth.json',json.dumps(dict(account=c['account'],session_key=secrets.token_hex(32),password_hash=generate_password_hash(c['web']))),0o600)
 run('chown','-R','panneau:panneau',home)
 os.chmod(home,0o700)
+write('/var/lib/panneau-app-update/sequence.json',json.dumps({'sequence':1}),0o600)
 write('/etc/panneau/serial',str(uuid.uuid4())+'\n')
 write('/etc/panneau/interface',c['nic'])
 write('/etc/panneau/zone',c['zone'])
@@ -62,7 +63,7 @@ for svc in ['live-config.service','live-config-systemd.service','nginx.service',
  ctl('mask',svc)
 if c['pub']:ctl('enable','ssh.service')
 else:ctl('mask','ssh.service')
-ctl('enable','NetworkManager','nftables','lightdm','systemd-timesyncd','panneau-network','panneau-web','panneau-vnc','panneau-remote','panneau-vpn-autostart')
+ctl('enable','NetworkManager','nftables','lightdm','systemd-timesyncd','panneau-network','panneau-app-update-recovery','panneau-web','panneau-vnc','panneau-remote','panneau-vpn-autostart')
 ctl('set-default','graphical.target')
 write('/etc/apt/sources.list','deb https://deb.debian.org/debian trixie main non-free-firmware\ndeb https://deb.debian.org/debian trixie-updates main non-free-firmware\ndeb https://security.debian.org/debian-security trixie-security main non-free-firmware\n')
 for f in P('/etc/apt/sources.list.d').glob('*'):

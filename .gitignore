@@ -5,6 +5,7 @@ __pycache__/
 debs/
 files.tar
 *.pem
+!root/etc/panneau-app-update/trusted.pem
 *.key
 *.ovpn
 *.qcow2

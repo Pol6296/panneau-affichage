@@ -518,6 +518,39 @@ $('reload').addEventListener('click',sync);document.addEventListener('visibility
 })();
 </script>
 
+<template id="appUpdateTemplate">
+<div class="upHead"><div><h2>Mises à jour de l’application</h2><p>Versions du panneau publiées sur GitHub</p></div>
+<div class="upButtons"><button id="appUpCheck" class="secondary" disabled>Rechercher une version</button><button id="appUpInstall" disabled>Installer la version</button></div></div>
+<p id="appUpCurrent">Version installée : —</p><p id="appUpVersion">Version proposée : —</p>
+<p role="status" id="appUpNotice">Lecture de l’état…</p><p id="appUpNotes"></p>
+<small>La mise à jour peut interrompre temporairement la diffusion. Ne coupez pas l’alimentation pendant l’installation.</small>
+</template>
+<script>
+(()=>{
+const host=$('rubrique-5'),box=document.createElement('section');box.id='application-maintenance';box.className='panel-section';box.append($('appUpdateTemplate').content);host.before(box);
+let d=null,pending=false,timer;
+const visible=()=>logged&&!host.hidden&&!document.hidden;
+async function load(action){
+ if(pending||!visible())return;
+ clearTimeout(timer);pending=true;
+ try{
+  if(action){$('appUpCheck').disabled=$('appUpInstall').disabled=true;$('appUpNotice').textContent='Demande en cours…';await api('/api/app-update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,confirm:d?.checked})})}
+  d=await api('/api/app-update');
+  $('appUpCurrent').textContent='Version installée : '+(d.installed?.version||d.installed||'inconnue');
+  $('appUpVersion').textContent='Version proposée : '+(d.release?.version||'aucune');
+  $('appUpNotes').textContent=d.release?.notes||'';
+  $('appUpNotice').textContent=d.busy?(d.phase||'Opération en cours…'):d.error||(!d.checked?'Lancez une recherche.':d.ready?'Une version est prête à être installée.':'Aucune nouvelle version disponible ou recherche expirée.');
+  $('appUpCheck').disabled=!!d.busy;$('appUpInstall').disabled=!d.ready;
+ }catch(e){d=null;$('appUpNotice').textContent=e.message;$('appUpCheck').disabled=false;$('appUpInstall').disabled=true}
+ finally{pending=false;if(visible())timer=setTimeout(()=>load(),action||d?.busy?2000:15000)}
+}
+$('appUpCheck').onclick=()=>load('check');
+$('appUpInstall').onclick=()=>{if(d?.ready&&confirm('Installer la version '+d.release.version+' ? La diffusion peut être interrompue.'))load('install')};
+function sync(){box.hidden=host.hidden;if(visible())load();else clearTimeout(timer)}
+new MutationObserver(sync).observe(host,{attributes:true,attributeFilter:['hidden']});document.addEventListener('visibilitychange',sync);sync()
+})();
+</script>
+
 <style>
 body .top{border-bottom:3px solid #007dc4}
 .top .brand{display:flex;align-items:center;gap:18px}

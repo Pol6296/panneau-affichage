@@ -1,12 +1,17 @@
 root/etc/lightdm/lightdm.conf.d/60-panneau.conf
+root/etc/panneau-app-update/trusted.pem
+root/etc/panneau/app-version
 root/etc/panneau/brand.json
 root/etc/panneau/nginx.in
 root/etc/sudoers.d/panneau-actions
+root/etc/sudoers.d/panneau-app-update
 root/etc/sudoers.d/panneau-updates
 root/etc/sudoers.d/panneau-vpn
 root/etc/sudoers.d/panneau-vpn-autotoggle
 root/etc/sudoers.d/panneau-vpn-edit
 root/etc/sudoers.d/panneau-vpn-password
+root/etc/systemd/system/panneau-app-update-recovery.service
+root/etc/systemd/system/panneau-app-update@.service
 root/etc/systemd/system/panneau-network.service
 root/etc/systemd/system/panneau-nginx.service
 root/etc/systemd/system/panneau-remote.service
@@ -16,6 +21,7 @@ root/etc/systemd/system/panneau-vpn-autostart.service
 root/etc/systemd/system/panneau-vpn.service
 root/etc/systemd/system/panneau-web.service
 root/opt/panneau/app.py
+root/opt/panneau/app_update.py
 root/opt/panneau/history.py
 root/opt/panneau/metrics.py
 root/opt/panneau/panneau-kiosk.sh

@@ -24,7 +24,11 @@ def validate(m, current, now):
             ('panneau',1,'debian13-amd64',1), 'Cible ou schéma incompatible')
     require(all(type(m[k]) is int for k in ('format','schema','sequence','minimum','created','expires','size')), 'Type incorrect')
     require(0 <= m['minimum'] <= current < m['sequence'], 'Version de départ incompatible ou rejeu')
-    require(m['created'] <= now < m['expires'] <= m['created']+90*86400, 'Horloge ou validité incorrecte')
+    # 0 denotes an indefinitely valid release. Legacy releases retain their
+    # signed expiry and maximum 90-day validity; they are not extended.
+    require(0 <= m['created'] <= now and
+            (m['expires'] == 0 or now < m['expires'] <= m['created']+90*86400),
+            'Horloge ou validité incorrecte')
     require(re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-rc[0-9]+)?',m['version']), 'Version incorrecte')
     require(isinstance(m['notes'],str) and 0 < len(m['notes']) <= 4000, 'Notes incorrectes')
 
@@ -33,14 +37,22 @@ def sign(folder, private, version, sequence, minimum, notes, now):
     size,sha = inspect_payload(folder)
     m = dict(product='panneau',format=1,platform='debian13-amd64',schema=1,
              version=version,sequence=sequence,minimum=minimum,notes=notes,
-             created=now,expires=now+30*86400,size=size,sha256=sha)
+             created=now,expires=0,size=size,sha256=sha)
     validate(m,minimum,now)
     data = json.dumps(m,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()
     require(len(data)<=32768,'Manifeste trop long')
     sig = private.sign(SCOPE+data)
-    for name,value in [('release.json',data),('release.sig',sig)]:
-        with (folder/name).open('xb') as f:
-            f.write(value)
+    created = []
+    try:
+        for name,value in [('release.json',data),('release.sig',sig)]:
+            path = folder / name
+            with path.open('xb') as f:
+                created.append(path)
+                f.write(value)
+    except Exception:
+        for path in created:
+            path.unlink(missing_ok=True)
+        raise
 
 def verify(folder, public, current, now):
     require(isinstance(public,Ed25519PublicKey),'Clé publique Ed25519 requise')
