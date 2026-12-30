@@ -4,6 +4,10 @@
 
 *Illustration générée pour le projet. Les interfaces et les données présentées sont fictives.*
 
+## Télécharger et installer
+
+[Télécharger la version 0.1.0-rc3 sur GitHub](https://github.com/Pol6296/panneau-affichage/releases/tag/v0.1.0-rc3) · [Tutoriel de A à Z : téléchargement, installation et première utilisation](TUTORIEL.md)
+
 ## Installation rapide
 
 > [!IMPORTANT]
@@ -22,7 +26,7 @@ flowchart LR
 
 ### 1. Préparer le support
 
-Récupérez `panneau-0.1.0-rc3-amd64.iso` et son fichier `.sha256` auprès de l’équipe projet. L’image n’est pas incluse dans le dépôt. Pour la produire, suivez la [procédure de construction](#reconstruire-sans-le-boîtier).
+Sur la [page de la version](https://github.com/Pol6296/panneau-affichage/releases/tag/v0.1.0-rc3), téléchargez les deux parties de l’image (`.iso.001` et `.iso.002`) et le fichier `.sha256`. Assemblez les parties pour obtenir `panneau-0.1.0-rc3-amd64.iso` en suivant le [tutoriel de téléchargement](TUTORIEL.md#2-reconstituer-et-vérifier-limage). L’image n’est pas incluse dans le dépôt source. Pour la produire, suivez la [procédure de construction](#reconstruire-sans-le-boîtier).
 
 Dans PowerShell, ouvrez le dossier de l’image et lancez la commande suivante.
 
