@@ -96,7 +96,8 @@ def index():
 def login():
     data = request.get_json(silent=True) or {}
     auth = json.loads(AUTH.read_text())
-    if not check_password_hash(auth['password_hash'], str(data.get('password', ''))) or data.get('account')!=auth['account']:
+    account_ok = 'account' not in auth or (isinstance(auth['account'], str) and bool(auth['account']) and data.get('account') == auth['account'])
+    if not check_password_hash(auth['password_hash'], str(data.get('password', ''))) or not account_ok:
         time.sleep(1)
         return jsonify(error='Identifiant ou mot de passe incorrect.'), 401
     session.clear()
@@ -562,7 +563,10 @@ def app_update_status():
     f=Path('/var/lib/panneau-app-update/status.json')
     d=json.loads(f.read_text()) if f.exists() else {}
     version=Path('/etc/panneau/app-version')
-    if not d.get('installed') and version.exists(): d['installed']={'version':version.read_text().strip()}
+    try:
+        if not d.get('installed') and version.exists(): d['installed']={'version':version.read_text().strip()}
+    except PermissionError:
+        pass
     if d.get('phase') and not busy:
         d.update(error='Opération interrompue. Relancez une recherche.',checked=0,phase='')
     d.update(busy=busy,ready=not busy and bool(d.get('release')) and 0<=time.time()-d.get('checked',0)<3600)

@@ -9,7 +9,14 @@ import time
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-ZONE = ZoneInfo(Path('/etc/panneau/zone').read_text().strip())
+def load_zone():
+    try:
+        return ZoneInfo(Path('/etc/panneau/zone').read_text().strip())
+    except PermissionError:
+        with open('/etc/localtime', 'rb') as f:
+            return ZoneInfo.from_file(f)
+
+ZONE = load_zone()
 DEFAULT = {'enabled': False, 'days': [[{'start':'08:00','end':'18:00'}] if i<5 else [] for i in range(7)]}
 LOCK = threading.RLock()
 
