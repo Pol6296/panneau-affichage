@@ -84,3 +84,5 @@ Ces essais n’établissent pas la compatibilité des panneaux historiques ou pe
 ## Compatibilité historique 0.2.1-rc1
 
 Les essais automatisés couvrent la connexion héritée sans compte, la vérification des comptes configurés, l’extraction de marque et le refus d’une identité différente. Sur une VM Debian isolée reproduisant le panneau historique, la migration signée a conservé les données de test, la connexion par mot de passe, les permissions du dossier de configuration, le logo et les services web et HTTPS. Une installation volontairement défectueuse a restauré l’application précédente et les services. Le rendu du logo encapsulé a été vérifié avec Chromium. Ces résultats ne remplacent pas une sauvegarde et un contrôle de chaque panneau avant intervention.
+
+La version 0.2.1-rc2 détecte le fuseau via systemd et ne dépend pas de la présence du fichier /etc/timezone.

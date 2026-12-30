@@ -16,6 +16,12 @@ class SiteTests(unittest.TestCase):
         page=f'<header class="top"><div class="brand"><img class="km-logo" src="data:image/webp;base64,{data}"><div>A<span class="host">host</span></div></div></header>'
         with self.assertRaises(ValueError): m.extract_site(page)
 
+class TimezoneTests(unittest.TestCase):
+    def test_reads_timezone_without_etc_timezone_file(self):
+        with patch.object(m.subprocess,'check_output',return_value='Europe/Paris\n') as cmd:
+            self.assertEqual(m.system_zone(),'Europe/Paris')
+            self.assertEqual(cmd.call_count,1)
+
 class MigrationTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name)

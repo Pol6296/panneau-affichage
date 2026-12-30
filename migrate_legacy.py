@@ -78,6 +78,11 @@ def migrate(root, lot, key, fingerprint, profile, zone, run):
         b.provision(root,lot,key,fingerprint,old,int(time.time()),run,exact_template=True)
     finally: b.OLD_APP,b.OLD_WEB,b.OLD_HTML=old_constants
 
+def system_zone():
+    zone=subprocess.check_output(['/usr/bin/timedatectl','show','-p','Timezone','--value'],text=True,timeout=10).strip()
+    b.require(re.fullmatch(r'[A-Za-z0-9_+-]+(?:/[A-Za-z0-9_+-]+)*',zone), 'Fuseau système invalide')
+    return zone
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('lot',type=Path);parser.add_argument('key',type=Path)
@@ -95,7 +100,7 @@ def main():
                  '/etc/systemd/system/panneau-web.service','/var/lib/panneau-legacy-setup',
                  '/var/lib/panneau-app-bootstrap','/var/lib/panneau-app-update','/etc/panneau-app-update'):
         b.secure_existing_ancestors(path)
-    zone=Path('/etc/timezone').read_text(encoding='utf8').strip()
+    zone=system_zone()
     zonefile=Path('/usr/share/zoneinfo')/zone
     b.require(zonefile.is_file() and b.digest(zonefile.read_bytes())==b.digest(Path('/etc/localtime').read_bytes()), 'Fuseau système incohérent')
     import fcntl
