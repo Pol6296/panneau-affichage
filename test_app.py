@@ -20,6 +20,18 @@ with tempfile.TemporaryDirectory() as work:
   item={'name':'Test','kind':'website','url':'https://example.org/'}
   assert post('items',item).status_code==401
   assert post('login',{'account':'inconnu','password':pwd}).status_code==401
+  assert post('login',{'password':pwd}).status_code==401
+  assert post('login',{'account':'essai','password':'incorrect'}).status_code==401
+  legacy={k:v for k,v in auth.items() if k!='account'}
+  (Path(work)/'auth.json').write_text(json.dumps(legacy))
+  with patch.object(app.time,'sleep'):
+   assert post('login',{'password':'incorrect'}).status_code==401
+   assert post('login',{'password':pwd}).status_code==200
+   for invalid in (None, '', 123):
+    (Path(work)/'auth.json').write_text(json.dumps({**legacy,'account':invalid}))
+    assert post('login',{'account':invalid,'password':pwd}).status_code==401
+  assert json.loads((Path(work)/'auth.json').read_text())['password_hash']==auth['password_hash']
+  (Path(work)/'auth.json').write_text(json.dumps(auth))
   login=post('login',{'account':'essai','password':pwd})
   assert login.status_code==200
   assert post('items',item).status_code==403
@@ -36,4 +48,9 @@ with tempfile.TemporaryDirectory() as work:
    assert post('app-update',{'action':'install','confirm':124},h).status_code==409
    assert post('app-update',{'action':'install','confirm':123},h).status_code==202
    assert start.call_count==1
+ # Si /etc/panneau est privé, le fuseau système reste utilisable.
+ import io, importlib.resources, panneau_planning
+ tzfile=Path('/usr/share/zoneinfo/UTC').read_bytes() if Path('/usr/share/zoneinfo/UTC').exists() else importlib.resources.files('tzdata.zoneinfo').joinpath('UTC').read_bytes()
+ with patch.object(panneau_planning.Path,'read_text',side_effect=PermissionError), patch('builtins.open',return_value=io.BytesIO(tzfile)):
+  assert panneau_planning.load_zone().utcoffset(None).total_seconds()==0
 print('Connexion, protections, refus des valeurs invalides et persistance locale OK')

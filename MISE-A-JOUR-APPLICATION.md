@@ -36,7 +36,7 @@ openssl pkeyutl -verify -pubin -inkey trusted.pem -rawin -in bootstrap-panneau-0
 
 La vérification OpenSSL doit indiquer `Signature Verified Successfully`. En cas de refus, arrêtez-vous et conservez le message. L’outil vérifie à nouveau la signature du lot, initialise le canal puis installe l’application sans repartitionner le disque. Ne supprimez pas l’état de mise à jour pour forcer un retour en arrière. Après installation, ouvrez Dépannage et vérifiez l’interface, le contenu affiché et les services. Le même amorçage peut être relancé après une interruption si son plan et ses fichiers correspondent.
 
-Les images construites à partir du code de cette version intègrent le canal ; l’ISO rc3 déjà publiée ne l’intègre pas. Le panneau de test historique accessible pendant le développement ne correspond pas à la structure rc3 : cette procédure le refuse et n’a pas été exécutée dessus.
+Les images construites à partir du code de cette version intègrent le canal ; l’ISO rc3 déjà publiée ne l’intègre pas. Les installations historiques sont refusées par cette procédure rc3. La version 0.2.1-rc1 fournit un outil distinct `migrate_legacy.py`, utilisable uniquement après sauvegarde, identification stricte par empreintes privées et validation sur une copie de la configuration ; il conserve le mot de passe existant et les éléments de marque détectés. Une installation historique non reconnue doit être examinée individuellement.
 
 ## Préparer une future version
 

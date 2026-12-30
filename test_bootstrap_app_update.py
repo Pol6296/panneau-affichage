@@ -64,6 +64,14 @@ class TestBootstrap(unittest.TestCase):
         (self.root/'var/lib/panneau-app-update').mkdir(parents=True)
         with self.assertRaises(ValueError): self.run_provision()
 
+    def test_exact_legacy_template_remains_unchanged(self):
+        page=b'legacy #0077ba #007dc4\n'
+        self.template=page
+        (self.root/'opt/panneau/static/index.html').write_bytes(page)
+        with patch.object(b,'OLD_HTML',b.digest(page)):
+            b.provision(self.root,self.lot,self.pub,self.fingerprint,page,1001,self.commands.append,exact_template=True)
+        self.assertEqual((self.root/'opt/panneau/static/index.html').read_bytes(),page)
+
     def test_wrong_key_fingerprint_and_tampered_archive(self):
         with self.assertRaises(ValueError): b.provision(self.root,self.lot,self.pub,'0'*64,self.template,1001,self.commands.append)
         (self.lot/'application.tar').write_bytes(b'tampered')

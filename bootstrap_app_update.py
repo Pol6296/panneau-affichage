@@ -120,7 +120,7 @@ def create_once(path, data, mode):
         os.unlink(tmp)
 
 
-def provision(root, lot, key_data, fingerprint, old_template, now, run):
+def provision(root, lot, key_data, fingerprint, old_template, now, run, exact_template=False):
     """Prépare un système rc3 ; root et run sont injectables pour les tests."""
     root,lot=Path(root),Path(lot)
     m, files = verify_lot(lot,key_data,fingerprint,now)
@@ -154,7 +154,9 @@ def provision(root, lot, key_data, fingerprint, old_template, now, run):
         require(isinstance(brand.get('name'),str) and re.fullmatch(r'#[0-9A-Fa-f]{6}',brand.get('color','')), 'Marque invalide')
         host=read_regular(no_symlink_path(root,'etc/hostname'),4096).decode().strip()
         zone=read_regular(no_symlink_path(root,'etc/panneau/zone'),4096).decode().strip()
-        page=old_template.decode('utf8').replace('@@HOST@@',host).replace('@@ZONE@@',zone).replace('@@BRAND@@',html.escape(brand['name'])).replace('#0077ba',brand['color']).replace('#007dc4',brand['color'])
+        page=old_template.decode('utf8')
+        if not exact_template:
+            page=page.replace('@@HOST@@',host).replace('@@ZONE@@',zone).replace('@@BRAND@@',html.escape(brand['name'])).replace('#0077ba',brand['color']).replace('#007dc4',brand['color'])
         require(normalized(read_regular(no_symlink_path(root,'opt/panneau/static/index.html'),LIMIT))==normalized(page.encode()), 'Interface personnalisée non reconnue')
         create_once(marker,json.dumps(plan,sort_keys=True).encode(),0o600)
     # The marker makes partial provisioning resumable; never replace existing state.
