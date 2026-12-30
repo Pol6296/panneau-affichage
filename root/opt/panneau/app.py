@@ -546,13 +546,45 @@ def updates_api():
             payload=request.get_json(silent=True)
             action=payload.get('action') if isinstance(payload,dict) else None
             if action not in ('check','install'): return jsonify(error='Action inconnue.'),400
-            if d['busy']: return jsonify(error='Une opération est déjà en cours.'),409
+            if d['busy'] or app_update_status()['busy']: return jsonify(error='Une opération est déjà en cours.'),409
             if action=='install' and (not d['ready'] or payload.get('confirm')!=d['checked']):
                 return jsonify(error='Recherche expirée ou modifiée. Vérifiez la liste.'),409
             subprocess.run(['sudo','-n','/usr/bin/systemctl','start','--no-block','panneau-updates@'+action+'.service'],check=True,timeout=6)
             return jsonify(ok=True),202
         except (OSError,ValueError,RuntimeError,subprocess.SubprocessError):
             return jsonify(error='Service de mise à jour indisponible.'),503
+
+
+def app_update_status():
+    states=subprocess.check_output(['/usr/bin/systemctl','show','-p','ActiveState','--value','panneau-app-update@check.service','panneau-app-update@install.service'],text=True,timeout=4).split()
+    if len(states)!=2: raise RuntimeError()
+    busy=any(st not in ('failed','inactive') for st in states)
+    f=Path('/var/lib/panneau-app-update/status.json')
+    d=json.loads(f.read_text()) if f.exists() else {}
+    version=Path('/etc/panneau/app-version')
+    if not d.get('installed') and version.exists(): d['installed']={'version':version.read_text().strip()}
+    if d.get('phase') and not busy:
+        d.update(error='Opération interrompue. Relancez une recherche.',checked=0,phase='')
+    d.update(busy=busy,ready=not busy and bool(d.get('release')) and 0<=time.time()-d.get('checked',0)<3600)
+    return d
+
+@app.route('/api/app-update',methods=['GET','POST'])
+@protected
+def app_update_api():
+    with UPDATE_LOCK:
+        try:
+            d=app_update_status()
+            if request.method=='GET': return jsonify(d)
+            payload=request.get_json(silent=True)
+            action=payload.get('action') if isinstance(payload,dict) else None
+            if action not in ('check','install'): return jsonify(error='Action inconnue.'),400
+            if d['busy'] or update_status()['busy']: return jsonify(error='Une opération est déjà en cours.'),409
+            if action=='install' and (not d['ready'] or payload.get('confirm')!=d['checked']):
+                return jsonify(error='Recherche expirée ou modifiée. Vérifiez la version.'),409
+            subprocess.run(['sudo','-n','/usr/bin/systemctl','start','--no-block','panneau-app-update@'+action+'.service'],check=True,timeout=6)
+            return jsonify(ok=True),202
+        except (OSError,ValueError,RuntimeError,subprocess.SubprocessError):
+            return jsonify(error='Service de mise à jour applicative indisponible.'),503
 
 
 @app.post('/api/device')
@@ -562,7 +594,7 @@ def device_action():
     if action in ('reboot', 'poweroff'):
         with UPDATE_LOCK:
             try:
-                if update_status()['busy']: return jsonify(error='Mise à jour en cours. Patientez avant de redémarrer ou arrêter le boîtier.'),409
+                if update_status()['busy'] or app_update_status()['busy']: return jsonify(error='Mise à jour en cours. Patientez avant de redémarrer ou arrêter le boîtier.'),409
             except Exception:
                 return jsonify(error='État des mises à jour indisponible.'),503
             try:

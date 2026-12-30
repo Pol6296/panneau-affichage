@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from build_application_bundle import FILES, build
 from release import Ed25519PrivateKey, sign, verify
+from prepare_application_release import prepare
 
 class TestApplicationBundle(unittest.TestCase):
     def setUp(self):
@@ -55,6 +56,26 @@ class TestApplicationBundle(unittest.TestCase):
         with self.assertRaises(ValueError):
             build(self.source, self.tar)
         self.assertFalse(self.tar.exists())
+
+    def test_prepare_signed_release_and_refuse_overwrite(self):
+        target = self.base / 'prepared'
+        key = Ed25519PrivateKey.generate()
+        prepare(self.source, target, key, '1.2.3', 4, 2, 'Notes', 1000)
+        self.assertEqual({p.name for p in target.iterdir()},
+                         {'application.tar', 'release.json', 'release.sig'})
+        self.assertEqual(verify(target, key.public_key(), 2, 1001)['sequence'], 4)
+        original = (target / 'release.json').read_bytes()
+        with self.assertRaises(ValueError):
+            prepare(self.source, target, key, '1.2.3', 5, 2, 'Notes', 1000)
+        self.assertEqual((target / 'release.json').read_bytes(), original)
+
+    def test_failed_prepare_leaves_no_release(self):
+        target = self.base / 'prepared'
+        with self.assertRaises(ValueError):
+            prepare(self.source, target, Ed25519PrivateKey.generate(),
+                    'invalid', 4, 2, 'Notes', 1000)
+        self.assertFalse(target.exists())
+        self.assertFalse(list(self.base.glob('.panneau-lot-*')))
 
 if __name__ == '__main__':
     unittest.main()

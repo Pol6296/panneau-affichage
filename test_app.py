@@ -29,4 +29,11 @@ with tempfile.TemporaryDirectory() as work:
   assert post('items',item,h).status_code==200
   assert app.load()['items'][0]['zoom']==100
   assert json.loads((Path(work)/'state.json').read_text())['items'][0]['name']=='Test'
+  # La mise à jour applicative exige une session, le jeton et une recherche fraîche.
+  status={'busy':False,'ready':True,'checked':123,'release':{'version':'1.0.0'}}
+  with patch.object(app,'app_update_status',return_value=status,create=True), patch.object(app,'update_status',return_value={'busy':False}), patch.object(app.subprocess,'run') as start:
+   assert post('app-update',{'action':'check'}).status_code==403
+   assert post('app-update',{'action':'install','confirm':124},h).status_code==409
+   assert post('app-update',{'action':'install','confirm':123},h).status_code==202
+   assert start.call_count==1
 print('Connexion, protections, refus des valeurs invalides et persistance locale OK')

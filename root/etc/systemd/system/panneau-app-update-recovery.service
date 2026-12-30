@@ -1,0 +1,11 @@
+[Unit]
+Description=Reprise d’une mise à jour applicative interrompue
+Before=panneau-web.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+StateDirectory=panneau-app-update
+StateDirectoryMode=0755
+ExecStart=/usr/bin/flock -n /run/panneau-app-update.lock /usr/bin/python3 -I /opt/panneau/app_update.py recover
+[Install]
+WantedBy=multi-user.target

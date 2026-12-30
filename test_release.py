@@ -1,7 +1,7 @@
-import tempfile,unittest
+import json,tempfile,unittest
 from pathlib import Path
 from cryptography.exceptions import InvalidSignature
-from release import sign,verify,Ed25519PrivateKey
+from release import sign,verify,validate,Ed25519PrivateKey
 
 class TestRelease(unittest.TestCase):
     def setUp(self):
@@ -31,7 +31,23 @@ class TestRelease(unittest.TestCase):
             with self.assertRaises(ValueError):verify(self.d,self.pub,current,1001)
 
     def test_time(self):
-        for now in (999,1000+30*86400):
-            with self.assertRaises(ValueError):verify(self.d,self.pub,12,now)
+        with self.assertRaises(ValueError):verify(self.d,self.pub,12,999)
+        self.assertEqual(verify(self.d,self.pub,12,1000+10*365*86400)['expires'],0)
+
+    def test_legacy_expiry_is_still_enforced(self):
+        manifest=json.loads((self.d/'release.json').read_bytes())
+        manifest['expires']=1000+30*86400
+        validate(manifest,12,manifest['expires']-1)
+        with self.assertRaises(ValueError):validate(manifest,12,manifest['expires'])
+        manifest['expires']=1000+91*86400
+        with self.assertRaises(ValueError):validate(manifest,12,1001)
+
+    def test_sign_collision_does_not_leave_partial_manifest(self):
+        (self.d/'release.json').unlink()
+        original = (self.d/'release.sig').read_bytes()
+        with self.assertRaises(FileExistsError):
+            sign(self.d,Ed25519PrivateKey.generate(),'1.1.0',20,10,'Test',1000)
+        self.assertFalse((self.d/'release.json').exists())
+        self.assertEqual((self.d/'release.sig').read_bytes(), original)
 
 if __name__=='__main__':unittest.main()

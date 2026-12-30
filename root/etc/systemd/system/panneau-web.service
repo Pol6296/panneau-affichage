@@ -1,6 +1,7 @@
 [Unit]
 Description=Affichage - panneau-web
-After=network.target
+Requires=panneau-app-update-recovery.service
+After=network.target panneau-app-update-recovery.service
 
 [Service]
 Type=simple

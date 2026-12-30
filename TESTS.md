@@ -72,3 +72,10 @@ Un avertissement du générateur de service SSH relatif au périphérique virtue
 7. Sur un instantané, simuler un dépôt système indisponible, une mise à jour concurrente, un paquet non authentifié et un manque d’espace. Contrôler la conservation des données après installation et le retour arrière. Refaire la recette pour le futur canal applicatif, avec une signature invalide puis une panne après bascule.
 8. Sur un disque de rechange, restaurer une sauvegarde chiffrée, contrôler l’intégrité et documenter le délai. Répéter une remise à zéro après révocation des accès. Vérifier l’absence des données précédentes. Aucune fonction de réinitialisation en un clic n’est qualifiée.
 9. Refaire sur clé USB et matériel réel, avec carte réseau filaire puis sans fil. Tester réveil, commandes d’écran et remontée d’état avec les adaptateurs cibles. Mesurer les températures, le décodage vidéo, les erreurs et la mémoire pendant 72 h. Bloquer la vente si un test critique échoue ou manque.
+
+
+## Canal applicatif 0.2.0-rc1 — essais isolés
+
+Quarante tests automatisés couvrent le lot, les signatures, les refus d’archives et de séquences, la reprise, l’amorçage, la fabrication et l’installateur ; `test_app.py` couvre aussi les protections de l’API. Sur une VM Debian 13.8 jetable, un lot signé de test a été installé et le service web a répondu ; un lot de test défectueux a déclenché le retour à l’ancien code et à la séquence précédente. Une transaction interrompue simulée a été reprise après redémarrage, avec vérification des fichiers et modes. Une installation rc3 reconstituée a été amorcée et la procédure relancée sans réinitialiser la séquence ni effacer les données de test. L’archive d’amorçage publiée a été vérifiée avec OpenSSL dans cette VM.
+
+Ces essais n’établissent pas la compatibilité des panneaux historiques ou personnalisés, ni la qualification sur matériel physique. Le panneau historique accessible pendant les essais n’a pas été modifié. Le contrôle de santé automatique vérifie la réponse HTTP initiale et non l’ensemble des usages. Les recherches GitHub réelles et la distribution restent à vérifier après publication.

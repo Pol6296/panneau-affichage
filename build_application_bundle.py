@@ -10,7 +10,7 @@ import tarfile
 from pathlib import Path
 
 FILES = (
-    'app.py', 'history.py', 'metrics.py', 'panneau-kiosk.sh',
+    'app.py', 'app_update.py', 'history.py', 'metrics.py', 'panneau-kiosk.sh',
     'panneau_planning.py', 'pointer-corner.py', 'updates.py',
     'static/index.html', 'static/logo.svg',
 )
