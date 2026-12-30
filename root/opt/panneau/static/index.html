@@ -539,7 +539,7 @@ async function load(action){
   $('appUpCurrent').textContent='Version installée : '+(d.installed?.version||d.installed||'inconnue');
   $('appUpVersion').textContent='Version proposée : '+(d.release?.version||'aucune');
   $('appUpNotes').textContent=d.release?.notes||'';
-  $('appUpNotice').textContent=d.busy?(d.phase||'Opération en cours…'):d.error||(!d.checked?'Lancez une recherche.':d.ready?'Une version est prête à être installée.':'Aucune nouvelle version disponible ou recherche expirée.');
+  $('appUpNotice').textContent=d.busy?(d.phase||'Opération en cours…'):d.error||(!d.checked?'Lancez une recherche.':d.ready?'Une version est prête à être installée.':d.release?'Recherche expirée : relancez-la.':'Application à jour lors de la dernière recherche.');
   $('appUpCheck').disabled=!!d.busy;$('appUpInstall').disabled=!d.ready;
  }catch(e){d=null;$('appUpNotice').textContent=e.message;$('appUpCheck').disabled=false;$('appUpInstall').disabled=true}
  finally{pending=false;if(visible())timer=setTimeout(()=>load(),action||d?.busy?2000:15000)}
