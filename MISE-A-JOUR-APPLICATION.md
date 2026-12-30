@@ -14,7 +14,9 @@ Téléchargez depuis la [version 0.2.0-rc1](https://github.com/Pol6296/panneau-a
 sudo -i
 install -d -m 700 /var/lib/panneau-bootstrap-reception
 cd /var/lib/panneau-bootstrap-reception
-# Copiez ici les trois fichiers téléchargés par un canal de confiance.
+curl -fLO https://github.com/Pol6296/panneau-affichage/releases/download/v0.2.0-rc1/bootstrap-panneau-0.2.0-rc1.tar.gz
+curl -fLO https://github.com/Pol6296/panneau-affichage/releases/download/v0.2.0-rc1/bootstrap-panneau-0.2.0-rc1.sig
+curl -fLO https://github.com/Pol6296/panneau-affichage/releases/download/v0.2.0-rc1/trusted.pem
 openssl pkey -pubin -in trusted.pem -outform DER | sha256sum
 ```
 
