@@ -11,7 +11,7 @@ home='/var/lib/panneau'
 write(home+'/auth.json',json.dumps(dict(account=c['account'],session_key=secrets.token_hex(32),password_hash=generate_password_hash(c['web']))),0o600)
 run('chown','-R','panneau:panneau',home)
 os.chmod(home,0o700)
-write('/var/lib/panneau-app-update/sequence.json',json.dumps({'sequence':5}),0o600)
+write('/var/lib/panneau-app-update/sequence.json',json.dumps({'sequence':6}),0o600)
 write('/etc/panneau/serial',str(uuid.uuid4())+'\n')
 write('/etc/panneau/interface',c['nic'])
 write('/etc/panneau/zone',c['zone'])

@@ -27,7 +27,7 @@ def disks():
   res[dev]=d
  return res
 def collect():
- print('\nINSTALLATION DU PANNEAU   |   amd64   |   0.2.1-rc4\nAucune modification avant la confirmation finale.')
+ print('\nINSTALLATION DU PANNEAU   |   amd64   |   0.2.2-rc1\nAucune modification avant la confirmation finale.')
  ds=disks()
  for k,v in ds.items():print(k,v['model'],round(v['size']/2**30),'Gio',v['serial'])
  if not ds:raise SystemExit('Aucun disque interne libre compatible de 16 Gio ou plus.')

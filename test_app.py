@@ -19,6 +19,7 @@ with tempfile.TemporaryDirectory() as work:
   def post(path,data,headers={}):return c.post('/api/'+path,base_url='https://localhost',headers=headers,json=data)
   item={'name':'Test','kind':'website','url':'https://example.org/'}
   assert post('items',item).status_code==401
+  assert c.get('/api/media-preview/anything',base_url='https://localhost').status_code==401
   assert post('login',{'account':'inconnu','password':pwd}).status_code==401
   assert post('login',{'password':pwd}).status_code==401
   assert post('login',{'account':'essai','password':'incorrect'}).status_code==401
@@ -41,6 +42,51 @@ with tempfile.TemporaryDirectory() as work:
   assert post('items',item,h).status_code==200
   assert app.load()['items'][0]['zoom']==100
   assert json.loads((Path(work)/'state.json').read_text())['items'][0]['name']=='Test'
+  # Un gros média est transféré par fragments, sans publier un fichier incomplet.
+  assert post('media-import',{'name':'film.mp4','size':7}).status_code==403
+  assert post('media-import',{'name':'film.exe','size':7},h).status_code==400
+  assert post('media-import',{'name':'film.mp4','size':app.MAX_MEDIA+1},h).status_code==400
+  with patch.object(app,'DISK_RESERVE',10**30):
+   assert post('media-import',{'name':'film.mp4','size':7},h).status_code==507
+  with patch.object(app,'DISK_RESERVE',0):
+   start=post('media-import',{'name':'film.mp4','size':7},h)
+   assert start.status_code==200
+   ident=start.json['id']; url='/api/media-import/'+ident
+   def chunk(offset,body,headers=h):
+    return c.put(url,base_url='https://localhost',headers={**headers,'X-Upload-Offset':str(offset)},data=body)
+   assert chunk(0,b'abc',{}).status_code==403
+   assert chunk(3,b'abc').status_code==409
+   assert chunk(0,b'abc').json=={'offset':3,'complete':False}
+   assert not any(i.get('id')==ident for i in app.load()['items'])
+   assert chunk(0,b'abc').status_code==409
+   assert chunk(3,b'defg').json=={'offset':7,'complete':True}
+   assert (app.MEDIA/(ident+'.mp4')).read_bytes()==b'abcdefg'
+   assert any(i.get('id')==ident and i['kind']=='video' for i in app.load()['items'])
+   response=c.get('/internal/media/'+ident,base_url='http://127.0.0.1',headers={'Range':'bytes=2-4'})
+   assert response.status_code==206 and response.data==b'cde'
+   response.close()
+   response=c.get('/api/media-preview/'+ident,base_url='https://localhost',headers={'Range':'bytes=2-4'})
+   assert response.status_code==206 and response.data==b'cde'
+   response.close()
+   assert b' muted ' in c.get('/internal/show/'+ident,base_url='http://127.0.0.1').data
+   config=app.load(); config.update(video_sound=True,selected=ident); app.save(config)
+   assert b' muted ' not in c.get('/internal/show/'+ident,base_url='http://127.0.0.1').data
+   assert post('items/'+ident+'/edit',{'name':'film','schedule':{'start':'08:00','end':'08:00'}},h).status_code==400
+   assert post('items/'+ident+'/edit',{'name':'film','schedule':{'start':'08:00','end':''}},h).status_code==400
+   assert post('items/'+ident+'/edit',{'name':'film','schedule':{'start':'22:00','end':'06:00'}},h).status_code==200
+   scheduled=next(i for i in app.load()['items'] if i['id']==ident)
+   import datetime
+   assert app.item_available(scheduled,datetime.datetime(2026,1,1,23,0))
+   assert app.item_available(scheduled,datetime.datetime(2026,1,2,5,59))
+   assert not app.item_available(scheduled,datetime.datetime(2026,1,2,6,0))
+   assert app.item_available({'schedule':{'start':'08:00','end':'18:00'}},datetime.datetime(2026,1,2,8,0))
+   assert not app.item_available({'schedule':{'start':'08:00','end':'18:00'}},datetime.datetime(2026,1,2,18,0))
+   assert post('items/'+ident+'/edit',{'name':'film','schedule':None},h).status_code==200
+   assert app.item_available(next(i for i in app.load()['items'] if i['id']==ident),datetime.datetime(2026,1,2,12,0))
+   assert chunk(7,b'x').status_code==404
+   start=post('media-import',{'name':'photo.jpg','size':4},h)
+   cancel=start.json['id']; assert c.delete('/api/media-import/'+cancel,base_url='https://localhost',headers=h).status_code==200
+   assert not (Path(work)/'imports'/(cancel+'.part')).exists()
   # La mise à jour applicative exige une session, le jeton et une recherche fraîche.
   status={'busy':False,'ready':True,'checked':123,'release':{'version':'1.0.0'}}
   with patch.object(app,'app_update_status',return_value=status,create=True), patch.object(app,'update_status',return_value={'busy':False}), patch.object(app.subprocess,'run') as start:
