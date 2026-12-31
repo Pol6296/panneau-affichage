@@ -86,3 +86,8 @@ Ces essais n’établissent pas la compatibilité des panneaux historiques ou pe
 Les essais automatisés couvrent la connexion héritée sans compte, la vérification des comptes configurés, l’extraction de marque et le refus d’une identité différente. Sur une VM Debian isolée reproduisant le panneau historique, la migration signée a conservé les données de test, la connexion par mot de passe, les permissions du dossier de configuration, le logo et les services web et HTTPS. Une installation volontairement défectueuse a restauré l’application précédente et les services. Le rendu du logo encapsulé a été vérifié avec Chromium. Ces résultats ne remplacent pas une sauvegarde et un contrôle de chaque panneau avant intervention.
 
 La version 0.2.1-rc2 détecte le fuseau via systemd et ne dépend pas de la présence du fichier /etc/timezone.
+
+
+## Interface 0.2.1-rc4
+
+Les six rubriques ont été contrôlées dans Chromium avec des données synthétiques, aux largeurs 320, 390, 680, 850, 1024, 1050, 1366 et 1920 pixels, y compris avec des libellés longs. Les cartes de dépannage ont été alignées et le champ d’import adapté aux petits écrans. Aucun débordement horizontal ou erreur JavaScript n’a été observé dans ces scénarios.

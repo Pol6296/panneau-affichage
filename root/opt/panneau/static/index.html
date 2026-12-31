@@ -460,18 +460,22 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 --><style>
-#maintenance{grid-column:1/-1}
-#maintenance .upHead,#maintenance .upButtons{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-#maintenance h2,#maintenance p{margin:0}
-#maintenance .upStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px;background:var(--surface2);padding:16px;border-radius:9px;margin:18px 0 12px}
-#maintenance strong{display:block;overflow-wrap:anywhere}
+ #maintenance,#application-maintenance{grid-column:1/-1}
+@media(min-width:1050px){#main[data-active="2"]>#rubrique-5,#main[data-active="2"]>#rubrique-6{align-self:stretch}}
+:is(#maintenance,#application-maintenance) .upHead,:is(#maintenance,#application-maintenance) .upButtons{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+:is(#maintenance,#application-maintenance) h2,:is(#maintenance,#application-maintenance) p{margin:0}
+:is(#maintenance,#application-maintenance) .upStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px;background:var(--surface2);padding:16px;border-radius:9px;margin:18px 0 12px}
+:is(#maintenance,#application-maintenance) strong{display:block;overflow-wrap:anywhere}
 #maintenance details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
 #maintenance summary{cursor:pointer;font-weight:650}
 #maintenance .upRow{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:12px;align-items:center;overflow-wrap:anywhere;padding:10px 0;font-size:.92rem}
 #maintenance .upRow+.upRow{border-top:1px solid var(--line)}
-#maintenance #upNotice{color:var(--accent);font-weight:600;margin:8px 0}
-#maintenance #upNotice.warn{color:var(--danger,#c34335)}
-@media(max-width:680px){#maintenance .upRow{grid-template-columns:1fr;gap:2px}#maintenance .upButtons,#maintenance button{width:100%}}
+:is(#maintenance,#application-maintenance) :is(#upNotice,#appUpNotice){color:var(--accent);font-weight:600;margin:8px 0}
+:is(#maintenance,#application-maintenance) :is(#upNotice,#appUpNotice).warn{color:var(--danger,#c34335)}
+#application-maintenance #appUpNotes:empty{display:none}
+#application-maintenance #appUpNotes{white-space:pre-line;margin:12px 0}
+@media(max-width:680px){#maintenance .upRow{grid-template-columns:1fr;gap:2px}:is(#maintenance,#application-maintenance) .upButtons,:is(#maintenance,#application-maintenance) .upButtons button{width:100%}}
+@media(max-width:530px){#rubrique-2 #uploadForm input[type=file]{flex:1 1 100%;width:100%;font-size:.8rem}#rubrique-2 #uploadForm button{width:100%}}
 </style>
 <template id="upTemplate">
 <div class="upHead"><div><h2>Mises à jour du système</h2><p id="upSystem">Debian et logiciels installés depuis ses dépôts</p></div>
@@ -521,7 +525,7 @@ $('reload').addEventListener('click',sync);document.addEventListener('visibility
 <template id="appUpdateTemplate">
 <div class="upHead"><div><h2>Mises à jour de l’application</h2><p>Versions du panneau publiées sur GitHub</p></div>
 <div class="upButtons"><button id="appUpCheck" class="secondary" disabled>Rechercher une version</button><button id="appUpInstall" disabled>Installer la version</button></div></div>
-<p id="appUpCurrent">Version installée : —</p><p id="appUpVersion">Version proposée : —</p>
+<div class="upStats"><div><small>Version installée</small><strong id="appUpCurrent">—</strong></div><div><small>Version proposée</small><strong id="appUpVersion">—</strong></div></div>
 <p role="status" id="appUpNotice">Lecture de l’état…</p><p id="appUpNotes"></p>
 <small>La mise à jour peut interrompre temporairement la diffusion. Ne coupez pas l’alimentation pendant l’installation.</small>
 </template>
@@ -536,8 +540,8 @@ async function load(action){
  try{
   if(action){$('appUpCheck').disabled=$('appUpInstall').disabled=true;$('appUpNotice').textContent='Demande en cours…';await api('/api/app-update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,confirm:d?.checked})})}
   d=await api('/api/app-update');
-  $('appUpCurrent').textContent='Version installée : '+(d.installed?.version||d.installed||'inconnue');
-  $('appUpVersion').textContent='Version proposée : '+(d.release?.version||'aucune');
+  $('appUpCurrent').textContent=d.installed?.version||d.installed||'inconnue';
+  $('appUpVersion').textContent=d.release?.version||'aucune';
   $('appUpNotes').textContent=d.release?.notes||'';
   $('appUpNotice').textContent=d.busy?(d.phase||'Opération en cours…'):d.error||(!d.checked?'Lancez une recherche.':d.ready?'Une version est prête à être installée.':d.release?'Recherche expirée : relancez-la.':'Application à jour lors de la dernière recherche.');
   $('appUpCheck').disabled=!!d.busy;$('appUpInstall').disabled=!d.ready;
