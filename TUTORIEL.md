@@ -72,6 +72,14 @@ Si la vérification échoue, arrêtez-vous et retéléchargez les fichiers. Une 
 5. Sélectionnez une image JPG ou PNG et cliquez sur **Importer**. Choisissez **Un seul contenu**, sélectionnez l’image et cliquez sur **Appliquer sur l’écran**.
 6. Vérifiez que l’image apparaît sur l’écran connecté au panneau.
 
+### Photos et vidéos dans une entrée
+
+Dans **Diffusion**, sélectionnez une ou plusieurs images ou vidéos puis cliquez sur **Importer**. Les formats acceptés sont JPG, PNG, GIF, WebP, MP4 et WebM. Chaque fichier peut atteindre 64 Gio si le disque dispose de suffisamment de place ; 2 Gio sont conservés libres. Gardez la page ouverte pendant l’import. Une interruption conserve les médias déjà importés ; les fragments abandonnés sont nettoyés lors d’un prochain import après 24 heures.
+
+Choisissez **Rotation**, cochez les contenus à diffuser, réglez leur ordre et la durée des images, puis cliquez sur **Appliquer sur l’écran**. L’option permettant de laisser une vidéo se terminer est activée par défaut. Le son est désactivé par défaut ; cochez **Activer le son des vidéos** si nécessaire. Pour chaque média, le bouton **Modifier** permet d’obtenir un aperçu, de choisir son ajustement et de définir une plage quotidienne facultative ; deux champs vides signifient aucune restriction. Une plage peut traverser minuit et sa fin interrompt la vidéo en cours. Ces horaires utilisent le fuseau du panneau. Le **planning hebdomadaire** gère séparément le signal vidéo de l’écran.
+
+La qualité lisible dépend du codec, de la résolution, du débit et du matériel : aucune prise en charge universelle ne peut être garantie. Sur un boîtier modeste, commencez par MP4 H.264 en 720p et vérifiez le résultat sur l’écran. L’aperçu sur votre ordinateur ne garantit pas la lecture sur le boîtier. Si un fichier ne se lit pas ou saccade, convertissez-le avec un outil adapté en MP4 H.264 à une résolution ou un débit plus faibles. Testez vos médias et leur enchaînement avant une diffusion publique.
+
 ## 6. En cas de problème
 
 - **Téléchargement incomplet ou erreur de vérification :** vérifiez que les deux parties sont dans le même dossier, réassemblez-les dans le bon ordre et comparez à nouveau l’empreinte.

@@ -2,6 +2,7 @@
 """Local display control. Configuration and media live outside the code directory."""
 import hmac
 import copy
+import datetime
 import json
 import os
 import secrets
@@ -20,7 +21,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 import websocket
 import metrics
 import history
-from panneau_planning import Planner
+from panneau_planning import Planner, ZONE, minute
 
 ROOT = Path(os.environ.get('PANNEAU_DATA', '/var/lib/panneau'))
 ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -38,8 +39,11 @@ KIOSK_VISIBLE = None
 REMOTE_UNTIL = 0
 REMOTE_TERMINAL = None
 MAX_UPLOAD = 1024 * 1024 * 1024
+MAX_MEDIA = 64 * 1024**3
+CHUNK_SIZE = 8 * 1024**2
+DISK_RESERVE = 2 * 1024**3
 ALLOWED = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.mp4', '.webm'}
-DEFAULT = {'items': [], 'mode': 'single', 'selected': '', 'seconds': 30, 'loop': True, 'finish_videos': True, 'generation': 0}
+DEFAULT = {'items': [], 'mode': 'single', 'selected': '', 'seconds': 30, 'loop': True, 'finish_videos': True, 'video_sound': False, 'generation': 0}
 
 app = Flask(__name__, static_folder='static', static_url_path='/static')
 app.config.update(MAX_CONTENT_LENGTH=MAX_UPLOAD, SESSION_COOKIE_HTTPONLY=True,
@@ -56,6 +60,7 @@ def load():
     with LOCK:
         state = json.loads(STATE.read_text()) if STATE.exists() else copy.deepcopy(DEFAULT)
         state.setdefault('finish_videos', True)
+        state.setdefault('video_sound', False)
         return state
 
 def save(state):
@@ -379,6 +384,14 @@ def edit_item(ident):
             if fit not in ('contain', 'cover', 'fill'):
                 return jsonify(error='Ajustement invalide.'), 400
             item['fit'] = fit
+            schedule = data.get('schedule', item.get('schedule'))
+            if schedule is not None:
+                try:
+                    if not isinstance(schedule, dict) or set(schedule) != {'start', 'end'} or minute(schedule['start']) == minute(schedule['end']):
+                        raise ValueError()
+                except (ValueError, KeyError):
+                    return jsonify(error='Plage horaire invalide.'), 400
+            item['schedule'] = schedule
         item['name'] = name.strip()
         save(state)
         return jsonify(ok=True, item=item)
@@ -408,6 +421,78 @@ def upload():
         raise
     return jsonify(ok=True)
 
+@app.post('/api/media-import')
+@protected
+def media_import_start():
+    data = request.get_json(silent=True) or {}
+    name, size = data.get('name'), data.get('size')
+    if not isinstance(name, str) or not name or type(size) is not int or not 0 < size <= MAX_MEDIA:
+        return jsonify(error='Nom ou taille du fichier invalide (maximum 64 Gio).'), 400
+    name = Path(name.replace('\\', '/')).name[:160]
+    suffix = Path(name).suffix.lower()
+    if suffix not in ALLOWED:
+        return jsonify(error='Format non pris en charge.'), 400
+    with LOCK:
+        incoming = ROOT / 'imports'
+        incoming.mkdir(mode=0o700, exist_ok=True)
+        for old in incoming.glob('*.json'):
+            if old.stat().st_mtime < time.time() - 86400:
+                old.with_suffix('.part').unlink(missing_ok=True)
+                old.unlink(missing_ok=True)
+        if size + DISK_RESERVE > shutil.disk_usage(ROOT).free:
+            return jsonify(error='Espace disque insuffisant : 2 Gio doivent rester libres.'), 507
+        ident = uuid.uuid4().hex
+        meta = {'name': name, 'size': size, 'owner': session['csrf']}
+        (incoming / (ident + '.json')).write_text(json.dumps(meta), encoding='utf-8')
+        (incoming / (ident + '.part')).touch(mode=0o600)
+    return jsonify(id=ident, chunk_size=CHUNK_SIZE)
+
+@app.route('/api/media-import/<ident>', methods=['PUT', 'DELETE'])
+@protected
+def media_import_chunk(ident):
+    if len(ident) != 32 or any(ch not in '0123456789abcdef' for ch in ident):
+        abort(404)
+    incoming = ROOT / 'imports'
+    meta_path, part = incoming / (ident + '.json'), incoming / (ident + '.part')
+    with LOCK:
+        try:
+            meta = json.loads(meta_path.read_text(encoding='utf-8'))
+            if not hmac.compare_digest(meta['owner'], session['csrf']):
+                abort(404)
+            if request.method == 'DELETE':
+                part.unlink(missing_ok=True)
+                meta_path.unlink(missing_ok=True)
+                return jsonify(ok=True)
+            offset = int(request.headers.get('X-Upload-Offset', '-1'))
+            length = request.content_length
+            if length is None or not 0 < length <= CHUNK_SIZE or offset != part.stat().st_size or offset + length > meta['size']:
+                return jsonify(error='Fragment ou position invalide.'), 409
+            if length + DISK_RESERVE > shutil.disk_usage(ROOT).free:
+                return jsonify(error='Espace disque insuffisant.'), 507
+            chunk = request.get_data(cache=False)
+            if len(chunk) != length:
+                return jsonify(error='Transfert incomplet.'), 400
+            with part.open('ab') as out:
+                out.write(chunk)
+            os.utime(meta_path, None)
+            offset += length
+            if offset == meta['size']:
+                suffix = Path(meta['name']).suffix.lower()
+                target = MEDIA / (ident + suffix)
+                os.replace(part, target)
+                try:
+                    state = load()
+                    state['items'].append({'id': ident, 'kind': 'video' if suffix in ('.mp4', '.webm') else 'image',
+                                           'name': meta['name'], 'file': target.name, 'enabled': True})
+                    save(state)
+                except Exception:
+                    os.replace(target, part)
+                    raise
+                meta_path.unlink(missing_ok=True)
+            return jsonify(offset=offset, complete=offset == meta['size'])
+        except (FileNotFoundError, ValueError, KeyError):
+            abort(404)
+
 @app.post('/api/settings')
 @protected
 def settings():
@@ -423,6 +508,9 @@ def settings():
         finish_videos = data.get('finish_videos', state.get('finish_videos', True))
         if type(finish_videos) is not bool:
             return jsonify(error='Réglage vidéo invalide.'), 400
+        video_sound = data.get('video_sound', state.get('video_sound', False))
+        if type(video_sound) is not bool:
+            return jsonify(error='Réglage du son invalide.'), 400
         ids = {x['id'] for x in state['items']}
         order = data.get('order')
         if not isinstance(order, list) or any(not isinstance(i,str) for i in order) or set(order) != ids or len(order) != len(ids):
@@ -461,7 +549,7 @@ def settings():
             fits = data.get('fits', {})
             if item['kind'] in ('image', 'video') and isinstance(fits, dict) and fits.get(item['id']) in ('contain', 'cover', 'fill'):
                 item['fit'] = fits[item['id']]
-        state.update(mode=data['mode'], seconds=seconds, selected=selected, loop=bool(data.get('loop')), finish_videos=finish_videos)
+        state.update(mode=data['mode'], seconds=seconds, selected=selected, loop=bool(data.get('loop')), finish_videos=finish_videos, video_sound=video_sound)
         save(state)
     return jsonify(ok=True)
 
@@ -663,6 +751,14 @@ def media(ident):
         abort(404)
     return send_file(MEDIA / item['file'], conditional=True)
 
+@app.get('/api/media-preview/<ident>')
+@protected
+def media_preview(ident):
+    item = next((x for x in load()['items'] if x['id'] == ident and x['kind'] in ('image', 'video')), None)
+    if not item:
+        abort(404)
+    return send_file(MEDIA / item['file'], conditional=True)
+
 @app.get('/internal/welcome')
 def welcome():
     if request.remote_addr not in ('127.0.0.1', '::1'):
@@ -680,7 +776,7 @@ def display(ident):
     if not item or item['kind'] not in ('image', 'video'):
         abort(404)
     loop_video = state['loop'] and not (state['mode'] == 'rotation' and state.get('finish_videos', True))
-    tag = '<img src="/internal/media/' + ident + '">' if item['kind'] == 'image' else '<video autoplay playsinline ' + ('loop ' if loop_video else '') + 'src="/internal/media/' + ident + '"></video>'
+    tag = '<img src="/internal/media/' + ident + '">' if item['kind'] == 'image' else '<video autoplay playsinline ' + ('' if state.get('video_sound', False) else 'muted ') + ('loop ' if loop_video else '') + 'src="/internal/media/' + ident + '"></video>'
     fit = item.get('fit', 'contain')
     if fit not in ('contain', 'cover', 'fill'):
         fit = 'contain'
@@ -766,6 +862,17 @@ def video_waiting(page, url, progress, now):
         pass
     return now - progress['last'] < 30
 
+def item_available(item, now):
+    schedule = item.get('schedule')
+    if not schedule:
+        return True
+    try:
+        start, end = minute(schedule['start']), minute(schedule['end'])
+        current = now.hour * 60 + now.minute
+        return start <= current < end if start < end else current >= start or current < end
+    except (ValueError, KeyError, TypeError):
+        return False
+
 
 def player_loop():
     global KIOSK_VISIBLE
@@ -776,6 +883,7 @@ def player_loop():
     check_short_at = 0
     check_zoom_at = 0
     active_video = None
+    last_available = None
     while True:
         try:
             if REMOTE_TERMINAL is not None:
@@ -811,8 +919,9 @@ def player_loop():
                         if page and zoom in WEBSITE_ZOOMS:
                             crop = site.get('crop') == 'msn_weather'
                             cdp_command(page, 'Runtime.evaluate', {'expression': website_display_script(zoom, crop)})
-            items = [i for i in state['items'] if i['enabled']]
-            changed = state['generation'] != last_generation
+            items = [i for i in state['items'] if i['enabled'] and item_available(i, datetime.datetime.now(ZONE))]
+            available = tuple(i['id'] for i in items)
+            changed = state['generation'] != last_generation or available != last_available
             now = time.monotonic()
             if not changed and now >= next_at and active_video and state['mode'] == 'rotation' and state.get('finish_videos', True):
                 try:
@@ -833,7 +942,7 @@ def player_loop():
                         pass
                     active_video = None
                 if state['mode'] == 'single':
-                    item = next((i for i in state['items'] if i['id'] == state['selected'] and i['enabled']), None)
+                    item = next((i for i in items if i['id'] == state['selected']), None)
                 else:
                     if changed:
                         index = 0
@@ -886,6 +995,7 @@ def player_loop():
                     KIOSK_TABS.clear()
                     KIOSK_VISIBLE = page['id']
                 last_generation = state['generation']
+                last_available = available
                 next_at = time.monotonic() + ((20 if item and item.get('rickroll') else state['seconds']) if state['mode'] == 'rotation' else 60)
         except Exception:
             time.sleep(3)
