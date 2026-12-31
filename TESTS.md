@@ -110,3 +110,8 @@ Essais du 31 décembre 2026 sur Intel Celeron N3000, deux cœurs, Chromium 156 e
 | Copie 1080p de la séquence 4K, H.264 CRF 23, 25 images/s | Sur environ 35 secondes en boucle, 32 images perdues sur 843 ; essai court, pas une qualification de tous les médias. |
 
 Le navigateur en mode sans écran a donné des pertes beaucoup plus élevées ; ces résultats isolés ne représentent donc pas la sortie graphique réelle. Un pilote Intel extrait temporairement a permis un essai VA-API avec FFmpeg, mais Chromium a continué d’utiliser son décodeur logiciel pendant l’essai. Aucun pilote ni réglage graphique expérimental n’a été installé. L’écran utilisé ne permettait pas de vérifier une sortie 4K native. Ces observations ne garantissent pas la lecture d’autres codecs, débits, vidéos ou matériels.
+
+
+## Tutoriel animé
+
+Les animations sont capturées dans l’interface 0.2.2-rc2 avec des réponses et données fictives ; elles ne montrent pas un panneau client. L’archive d’amorçage 0.2.2-rc2 publiée, sa clé, sa signature et les empreintes des fichiers 0.1.0-rc3 ont été contrôlées. La préparation avec ce lot signé et les fichiers rc3 authentiques a été exercée sur un arbre temporaire avec commandes système simulées ; cet essai ne remplace pas une nouvelle installation complète en VM ou sur matériel.

@@ -6,7 +6,11 @@
 
 ## Mise à jour de l’application
 
-La version candidate ajoute un canal de mise à jour applicative. Consultez le [guide des mises à jour et de l’amorçage](MISE-A-JOUR-APPLICATION.md) avant toute intervention. L’ISO disponible ci-dessous reste celle de la version 0.1.0-rc3.
+La version candidate ajoute un canal de mise à jour applicative. L’ISO disponible reste celle de la version **0.1.0-rc3** et ne contient pas ce canal : après une installation neuve, suivez **une fois** l’[amorçage du tutoriel](TUTORIEL.md#5-installer-le-canal-de-mise-à-jour-après-une-installation-neuve). Les versions suivantes s’installent depuis **Dépannage → Mises à jour de l’application**. Consultez aussi le [guide technique des mises à jour](MISE-A-JOUR-APPLICATION.md).
+
+![Démonstration fictive : rechercher et installer une mise à jour de l’application](docs/animations/maj.gif)
+
+*Animation de démonstration avec des versions et des états fictifs. D’autres animations montrent [l’import et la rotation](TUTORIEL.md#6-se-connecter-et-afficher-un-contenu) et le [planning](TUTORIEL.md#programmer-les-horaires-de-lécran).*
 
 ## Télécharger et installer
 
