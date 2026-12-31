@@ -98,3 +98,15 @@ Les six rubriques ont été contrôlées dans Chromium avec des données synthé
 Tests automatisés de l’import fractionné, des droits, des limites d’espace et de taille, du contrôle de position, des aperçus et des requêtes HTTP partielles, du son et des plages quotidiennes, y compris à cheval sur minuit. Essai navigateur avec deux fichiers et plusieurs fragments. Sur le boîtier Celeron N3000, une vidéo synthétique MP4 H.264 720p de quatre secondes a été lue jusqu’au bout dans Chromium sans modifier la diffusion en cours. Ces essais ne qualifient ni tous les codecs, ni les vidéos de longue durée ou haute résolution.
 
 La version 0.2.2-rc2 affiche un écran noir lorsque les contenus activés ne sont pas disponibles ; la page interne correspondante est inaccessible depuis le réseau.
+
+## Lecture vidéo longue sur le panneau de test
+
+Essais du 31 décembre 2026 sur Intel Celeron N3000, deux cœurs, Chromium 156 et écran configuré en 1920 × 1080. Les fichiers H.264 à 25 images/s sont synthétiques : une séquence animée de trois secondes a été répétée pour produire des fichiers de cinq minutes. La rotation applicative a été temporairement suspendue durant les mesures dans le navigateur kiosk réel, puis reprise ; l’état, le planning, l’authentification et les médias n’ont pas changé.
+
+| Essai | Résultat dans le navigateur réellement affiché |
+|---|---|
+| 1080p, débit moyen 10,5 Mbit/s, cinq minutes | Lecture complète, 13 images perdues sur 7 500. |
+| 4K, débit moyen 44,4 Mbit/s, cinq minutes | Après plus de cinq minutes de mesure, lecture encore à 4 min 31 s ; 2 140 images perdues sur 6 773. |
+| Copie 1080p de la séquence 4K, H.264 CRF 23, 25 images/s | Sur environ 35 secondes en boucle, 32 images perdues sur 843 ; essai court, pas une qualification de tous les médias. |
+
+Le navigateur en mode sans écran a donné des pertes beaucoup plus élevées ; ces résultats isolés ne représentent donc pas la sortie graphique réelle. Un pilote Intel extrait temporairement a permis un essai VA-API avec FFmpeg, mais Chromium a continué d’utiliser son décodeur logiciel pendant l’essai. Aucun pilote ni réglage graphique expérimental n’a été installé. L’écran utilisé ne permettait pas de vérifier une sortie 4K native. Ces observations ne garantissent pas la lecture d’autres codecs, débits, vidéos ou matériels.
