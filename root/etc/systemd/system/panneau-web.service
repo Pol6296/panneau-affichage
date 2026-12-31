@@ -1,6 +1,7 @@
 [Unit]
 Description=Affichage - panneau-web
 Requires=panneau-app-update-recovery.service
+Wants=panneau-nginx.service
 After=network.target panneau-app-update-recovery.service
 
 [Service]

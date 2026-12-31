@@ -1,6 +1,6 @@
 # Télécharger et installer le panneau de A à Z
 
-L’image d’installation publiée est **0.1.0-rc3** ; la version applicative illustrée est **0.2.2-rc2**. L’image ne possède pas encore le système de mise à jour : après une installation neuve, il faut effectuer **une seule fois l’amorçage de la section 5**. Les mises à jour suivantes se font ensuite dans l’interface, sans réinstaller l’ISO.
+L’image d’installation publiée est **0.1.0-rc3** ; la version applicative illustrée est **0.2.2-rc3**. L’image ne possède pas encore le système de mise à jour : après une installation neuve, il faut effectuer **une seule fois l’amorçage de la section 5**. Les mises à jour suivantes se font ensuite dans l’interface, sans réinstaller l’ISO.
 
 Ces versions candidates sont réservées aux essais internes. L’installation et le démarrage ont été vérifiés en machine virtuelle ; l’installation sur clé USB et mini-PC physique reste à valider. Commencez sur une machine virtuelle isolée, pas sur un ordinateur en service.
 
@@ -71,16 +71,16 @@ Si la vérification échoue, arrêtez-vous et retéléchargez les fichiers. Une 
 
 ## 5. Installer le canal de mise à jour après une installation neuve
 
-**Cette étape est indispensable une seule fois après l’installation depuis l’ISO 0.1.0-rc3 publiée.** Elle installe l’application 0.2.2-rc2 et le canal des futures mises à jour ; elle ne repartitionne pas le disque. Elle concerne uniquement une installation 0.1.0-rc3 reconnue et non modifiée. Si votre panneau possède déjà la rubrique **Dépannage → Mises à jour de l’application**, passez à la section 6. Pour un panneau historique ou personnalisé, ne forcez pas la procédure : consultez le [guide d’amorçage](MISE-A-JOUR-APPLICATION.md).
+**Cette étape est indispensable une seule fois après l’installation depuis l’ISO 0.1.0-rc3 publiée.** Elle installe l’application 0.2.2-rc3 et le canal des futures mises à jour ; elle ne repartitionne pas le disque. Elle concerne uniquement une installation 0.1.0-rc3 reconnue et non modifiée. Si votre panneau possède déjà la rubrique **Dépannage → Mises à jour de l’application**, passez à la section 6. Pour un panneau historique ou personnalisé, ne forcez pas la procédure : consultez le [guide d’amorçage](MISE-A-JOUR-APPLICATION.md).
 
-Avant de commencer, effectuez une [sauvegarde vérifiée](ADMIN.md#sauvegarde-avant-toute-intervention). Le panneau doit accéder à GitHub en HTTPS et son horloge doit être correcte. Connectez-vous sur sa console locale avec le compte Linux administrateur créé à l’installation ; ce n’est pas le compte web. Il faut `sudo`, Python 3, OpenSSL et l’accès à Internet. Les commandes ci-dessous téléchargent le lot de la [version 0.2.2-rc2](https://github.com/Pol6296/panneau-affichage/releases/tag/v0.2.2-rc2).
+Avant de commencer, effectuez une [sauvegarde vérifiée](ADMIN.md#sauvegarde-avant-toute-intervention). Le panneau doit accéder à GitHub en HTTPS et son horloge doit être correcte. Connectez-vous sur sa console locale avec le compte Linux administrateur créé à l’installation ; ce n’est pas le compte web. Il faut `sudo`, Python 3, OpenSSL et l’accès à Internet. Les commandes ci-dessous téléchargent le lot de la [version 0.2.2-rc3](https://github.com/Pol6296/panneau-affichage/releases/tag/v0.2.2-rc3).
 
 1. Ouvrez un terminal sur le panneau, puis passez administrateur :
 
 ```sh
 sudo -i
-install -d -m 700 /var/lib/panneau-bootstrap-0.2.2-rc2
-cd /var/lib/panneau-bootstrap-0.2.2-rc2
+install -d -m 700 /var/lib/panneau-bootstrap-0.2.2-rc3
+cd /var/lib/panneau-bootstrap-0.2.2-rc3
 ```
 
 2. Téléchargez les trois fichiers dans ce dossier protégé :
@@ -88,10 +88,10 @@ cd /var/lib/panneau-bootstrap-0.2.2-rc2
 ```sh
 python3 - <<'PY'
 import urllib.request
-base = 'https://github.com/Pol6296/panneau-affichage/releases/download/v0.2.2-rc2/'
-for nom in ('bootstrap-panneau-0.2.2-rc2.tar.gz', 'bootstrap-panneau-0.2.2-rc2.sig', 'trusted.pem'):
+base = 'https://github.com/Pol6296/panneau-affichage/releases/download/v0.2.2-rc3/'
+for nom in ('bootstrap-panneau-0.2.2-rc3.tar.gz', 'bootstrap-panneau-0.2.2-rc3.sig', 'trusted.pem'):
     urllib.request.urlretrieve(base + nom, nom)
-    print('Téléchargé :', nom)
+    print('Telecharge :', nom)
 PY
 ```
 
@@ -110,9 +110,9 @@ Elle doit correspondre à la valeur suivante **et** à une référence obtenue p
 4. Si les empreintes concordent, vérifiez la signature, extrayez puis lancez l’amorçage. Les `&&` arrêtent la suite si la vérification ou l’extraction échoue :
 
 ```sh
-openssl pkeyutl -verify -pubin -inkey trusted.pem -rawin -in bootstrap-panneau-0.2.2-rc2.tar.gz -sigfile bootstrap-panneau-0.2.2-rc2.sig &&
-  tar -xzf bootstrap-panneau-0.2.2-rc2.tar.gz &&
-  python3 -I /var/lib/panneau-bootstrap-0.2.2-rc2/bootstrap_app_update.py /var/lib/panneau-bootstrap-0.2.2-rc2/lot /var/lib/panneau-bootstrap-0.2.2-rc2/trusted.pem 35f0b08f3287a4e8e859dc93b512396aed6c5f54faa1b2e77d5d89008cae7e8e /var/lib/panneau-bootstrap-0.2.2-rc2/old-template.html
+openssl pkeyutl -verify -pubin -inkey trusted.pem -rawin -in bootstrap-panneau-0.2.2-rc3.tar.gz -sigfile bootstrap-panneau-0.2.2-rc3.sig &&
+  tar -xzf bootstrap-panneau-0.2.2-rc3.tar.gz &&
+  python3 -I /var/lib/panneau-bootstrap-0.2.2-rc3/bootstrap_app_update.py /var/lib/panneau-bootstrap-0.2.2-rc3/lot /var/lib/panneau-bootstrap-0.2.2-rc3/trusted.pem 35f0b08f3287a4e8e859dc93b512396aed6c5f54faa1b2e77d5d89008cae7e8e /var/lib/panneau-bootstrap-0.2.2-rc3/old-template.html
 ```
 
 La vérification doit afficher `Signature Verified Successfully`. Attendez la fin sans couper l’alimentation. Quittez la session root avec `exit`. En cas de refus, de signature invalide ou d’empreinte différente, arrêtez-vous et conservez le message ; ne modifiez pas les fichiers pour contourner le contrôle. Après une interruption, reprenez avec **le même lot**, comme indiqué dans le [guide d’amorçage](MISE-A-JOUR-APPLICATION.md).
@@ -162,6 +162,7 @@ L’animation simule une mise à jour et ses numéros de version. En cas d’éc
 - **Le menu d’installation revient :** retirez la clé ou déconnectez l’ISO virtuel, puis choisissez le disque interne au démarrage.
 - **Aucune adresse affichée :** contrôlez le câble ou la carte réseau virtuelle et l’attribution d’une adresse privée.
 - **Page inaccessible :** vérifiez que le poste de gestion est sur le même sous-réseau et que l’adresse commence par `https://` et se termine par `:8443`. Si le certificat ne correspond pas à l’empreinte vérifiée, interrompez la connexion. N’exposez pas le port de gestion sur Internet.
+- **Page devenue inaccessible après un ancien amorçage :** si l’archive utilisée était 0.2.2-rc2 ou antérieure, suivez le contrôle local [Rétablir HTTPS après un ancien amorçage](MISE-A-JOUR-APPLICATION.md#rétablir-https-après-un-ancien-amorçage).
 - **Aucune carte de mise à jour applicative :** l’ISO 0.1.0-rc3 ne contient pas le canal ; effectuez l’amorçage de la section 5 sur une installation reconnue.
 - **Aucune version proposée :** vérifiez l’accès HTTPS à GitHub, l’horloge et la version installée ; le panneau peut déjà être à jour.
 - **Installation interrompue :** notez l’étape et le message sans photographier les mots de passe. Conservez le disque virtuel pour diagnostic.
