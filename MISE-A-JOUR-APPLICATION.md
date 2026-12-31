@@ -8,33 +8,9 @@ La recherche comprend les versions candidates publiées. Elle examine les 30 pub
 
 La première installation du canal est une intervention locale d’administration. Elle est réservée à une installation Debian 13 amd64 **0.1.0-rc3 reconnue**, dont les fichiers applicatifs, le service web et l’interface correspondent à la version de référence. Une machine plus ancienne ou une interface modifiée librement est refusée : ne forcez pas la procédure. Avant l’intervention, sauvegardez et vérifiez la restauration conformément à [ADMIN.md](ADMIN.md#sauvegarde-avant-toute-intervention).
 
-Téléchargez depuis la [version 0.2.0-rc1](https://github.com/Pol6296/panneau-affichage/releases/tag/v0.2.0-rc1) les fichiers `bootstrap-panneau-0.2.0-rc1.tar.gz`, `bootstrap-panneau-0.2.0-rc1.sig` et `trusted.pem`. Récupérez et confirmez l’empreinte de clé par un canal indépendant. Sur la console locale du panneau, placez les trois fichiers dans un répertoire réservé à root, puis vérifiez la clé et la signature **avant d’extraire ou d’exécuter quoi que ce soit** :
+Pour une installation neuve issue de l’ISO 0.1.0-rc3, suivez la [procédure complète illustrée d’amorçage](TUTORIEL.md#5-installer-le-canal-de-mise-à-jour-après-une-installation-neuve). Elle utilise les pièces signées de la version 0.2.2-rc2, explique comment vérifier la clé et la signature avant extraction, puis installer le lot. Cette opération est à faire une seule fois ; les versions suivantes s’installent depuis l’interface.
 
-```sh
-sudo -i
-install -d -m 700 /var/lib/panneau-bootstrap-reception
-cd /var/lib/panneau-bootstrap-reception
-curl -fLO https://github.com/Pol6296/panneau-affichage/releases/download/v0.2.0-rc1/bootstrap-panneau-0.2.0-rc1.tar.gz
-curl -fLO https://github.com/Pol6296/panneau-affichage/releases/download/v0.2.0-rc1/bootstrap-panneau-0.2.0-rc1.sig
-curl -fLO https://github.com/Pol6296/panneau-affichage/releases/download/v0.2.0-rc1/trusted.pem
-openssl pkey -pubin -in trusted.pem -outform DER | sha256sum
-```
-
-L’empreinte SHA-256 DER attendue pour cette clé est :
-
-```text
-35f0b08f3287a4e8e859dc93b512396aed6c5f54faa1b2e77d5d89008cae7e8e
-```
-
-Si elle correspond à la référence vérifiée indépendamment, poursuivez :
-
-```sh
-openssl pkeyutl -verify -pubin -inkey trusted.pem -rawin -in bootstrap-panneau-0.2.0-rc1.tar.gz -sigfile bootstrap-panneau-0.2.0-rc1.sig &&
-  tar -xzf bootstrap-panneau-0.2.0-rc1.tar.gz &&
-  python3 -I /var/lib/panneau-bootstrap-reception/bootstrap_app_update.py /var/lib/panneau-bootstrap-reception/lot /var/lib/panneau-bootstrap-reception/trusted.pem 35f0b08f3287a4e8e859dc93b512396aed6c5f54faa1b2e77d5d89008cae7e8e /var/lib/panneau-bootstrap-reception/old-template.html
-```
-
-La vérification OpenSSL doit indiquer `Signature Verified Successfully`. En cas de refus, arrêtez-vous et conservez le message. L’outil vérifie à nouveau la signature du lot, initialise le canal puis installe l’application sans repartitionner le disque. Ne supprimez pas l’état de mise à jour pour forcer un retour en arrière. Après installation, ouvrez Dépannage et vérifiez l’interface, le contenu affiché et les services. Le même amorçage peut être relancé après une interruption si son plan et ses fichiers correspondent.
+Après interruption d’un amorçage déjà commencé, reprenez avec **exactement le même lot et la même clé**. Ne remplacez pas un ancien lot partiellement installé par le lot plus récent : le contrôle d’identité refuserait le changement et une intervention manuelle pourrait être nécessaire. Ne supprimez pas l’état de mise à jour pour forcer un retour en arrière.
 
 Les images construites à partir du code de cette version intègrent le canal ; l’ISO rc3 déjà publiée ne l’intègre pas. Les installations historiques sont refusées par cette procédure rc3. La version 0.2.1-rc2 fournit un outil distinct `migrate_legacy.py`, utilisable uniquement après sauvegarde, identification stricte par empreintes privées et validation sur une copie de la configuration ; il conserve le mot de passe existant et les éléments de marque détectés. Une installation historique non reconnue doit être examinée individuellement.
 
