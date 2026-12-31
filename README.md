@@ -1,4 +1,4 @@
-# Panneau d’affichage • 0.2.2-rc1
+# Panneau d’affichage • 0.2.2-rc2
 
 ![Mini-PC piloté depuis un ordinateur portable et diffusant un tableau de supervision sur un écran mural](docs/images/panneau-affichage.png)
 

@@ -96,3 +96,5 @@ Les six rubriques ont été contrôlées dans Chromium avec des données synthé
 ## Médias 0.2.2-rc1
 
 Tests automatisés de l’import fractionné, des droits, des limites d’espace et de taille, du contrôle de position, des aperçus et des requêtes HTTP partielles, du son et des plages quotidiennes, y compris à cheval sur minuit. Essai navigateur avec deux fichiers et plusieurs fragments. Sur le boîtier Celeron N3000, une vidéo synthétique MP4 H.264 720p de quatre secondes a été lue jusqu’au bout dans Chromium sans modifier la diffusion en cours. Ces essais ne qualifient ni tous les codecs, ni les vidéos de longue durée ou haute résolution.
+
+La version 0.2.2-rc2 affiche un écran noir lorsque les contenus activés ne sont pas disponibles ; la page interne correspondante est inaccessible depuis le réseau.
