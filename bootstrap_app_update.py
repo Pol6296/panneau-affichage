@@ -29,6 +29,7 @@ RECOVERY = b'''[Unit]\nDescription=Reprise d'une mise a jour applicative interro
 UPDATE = b'''[Unit]\nDescription=Affichage - mise a jour applicative\nAfter=network-online.target\n[Service]\nType=oneshot\nTimeoutStartSec=900\nStateDirectory=panneau-app-update\nStateDirectoryMode=0755\nExecStart=/usr/bin/flock -n /run/panneau-app-update.lock /usr/bin/flock -n /run/panneau-updates.lock /usr/bin/python3 -I /opt/panneau/app_update.py %i\n'''
 SUDOERS = b'panneau ALL=(root) NOPASSWD: /usr/bin/systemctl start --no-block panneau-app-update@check.service, /usr/bin/systemctl start --no-block panneau-app-update@install.service\n'
 DROPIN = b'[Unit]\nRequires=panneau-app-update-recovery.service\nAfter=panneau-app-update-recovery.service\n'
+NGINX_RESTART = b'[Unit]\nWants=panneau-nginx.service\n'
 
 
 def require(ok, message):
@@ -137,6 +138,7 @@ def provision(root, lot, key_data, fingerprint, old_template, now, run, exact_te
       'etc/systemd/system/panneau-app-update@.service':(UPDATE,0o644),
       'etc/sudoers.d/panneau-app-update':(SUDOERS,0o440),
       'etc/systemd/system/panneau-web.service.d/panneau-app-update.conf':(DROPIN,0o644),
+      'etc/systemd/system/panneau-web.service.d/panneau-nginx-restart.conf':(NGINX_RESTART,0o644),
     }
     paths={name:no_symlink_path(root,name) for name in targets}
     plan={'archive':m['sha256'],'key':fingerprint,'targets':{name:digest(v[0]) for name,v in targets.items()}}
@@ -210,6 +212,7 @@ def main():
                  '/etc/panneau/brand.json','/etc/panneau/zone','/etc/hostname',
                  '/etc/systemd/system/panneau-web.service','/etc/sudoers.d/panneau-app-update',
                  '/etc/systemd/system/panneau-web.service.d/panneau-app-update.conf',
+                 '/etc/systemd/system/panneau-web.service.d/panneau-nginx-restart.conf',
                  '/etc/systemd/system/panneau-app-update@.service',
                  '/etc/systemd/system/panneau-app-update-recovery.service',
                  '/etc/panneau-app-update/trusted.pem','/opt/panneau/app_update.py',

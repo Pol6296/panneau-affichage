@@ -53,6 +53,8 @@ class TestBootstrap(unittest.TestCase):
         self.assertEqual(data.read_text(),'keep')
         self.assertEqual((self.root/'opt/panneau/app.py').read_bytes(),self.old_app)
         self.assertEqual(json.loads((self.root/'var/lib/panneau-app-update/sequence.json').read_text()),{'sequence':0})
+        nginx=self.root/'etc/systemd/system/panneau-web.service.d/panneau-nginx-restart.conf'
+        self.assertEqual(nginx.read_bytes(),b'[Unit]\nWants=panneau-nginx.service\n')
         self.assertEqual(self.commands[-1][3],'bootstrap')
         self.assertIn('panneau-app-update-recovery.service',self.commands[-2])
 

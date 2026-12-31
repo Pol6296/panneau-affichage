@@ -115,3 +115,10 @@ Le navigateur en mode sans écran a donné des pertes beaucoup plus élevées ; 
 ## Tutoriel animé
 
 Les animations sont capturées dans l’interface 0.2.2-rc2 avec des réponses et données fictives ; elles ne montrent pas un panneau client. L’archive d’amorçage 0.2.2-rc2 publiée, sa clé, sa signature et les empreintes des fichiers 0.1.0-rc3 ont été contrôlées. La préparation avec ce lot signé et les fichiers rc3 authentiques a été exercée sur un arbre temporaire avec commandes système simulées ; cet essai ne remplace pas une nouvelle installation complète en VM ou sur matériel.
+
+
+## Installation depuis l’ISO et reprise HTTPS 0.2.2-rc3
+
+L’ISO 0.1.0-rc3 a été vérifiée contre son empreinte et les deux parties publiées, puis installée en UEFI sur un disque virtuel vierge de 32 Gio. Après retrait de l’ISO, la VM a démarré sur le disque ; une connexion HTTPS et un contenu de test ont été créés. Le DNS fourni par le NAT QEMU ne répondant pas, un résolveur a été configuré temporairement dans la VM pour joindre GitHub.
+
+L’amorçage 0.2.2-rc2 publié a installé le lot signé mais laissé le service HTTPS arrêté après le redémarrage du service web. Un correctif de dépendance systemd a rétabli HTTPS. Sur une seconde VM issue du même disque fraîchement installé, l’archive candidate 0.2.2-rc3 signée et servie localement a installé le lot avec les services web et HTTPS actifs ; le contenu et l’accès authentifié ont été conservés. Les 47 tests automatisés passent. Cet essai ne qualifie pas une installation physique ni tous les réseaux et personnalisations.
