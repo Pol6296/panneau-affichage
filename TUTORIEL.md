@@ -163,6 +163,7 @@ L’animation simule une mise à jour et ses numéros de version. En cas d’éc
 - **Aucune adresse affichée :** contrôlez le câble ou la carte réseau virtuelle et l’attribution d’une adresse privée.
 - **Page inaccessible :** vérifiez que le poste de gestion est sur le même sous-réseau et que l’adresse commence par `https://` et se termine par `:8443`. Si le certificat ne correspond pas à l’empreinte vérifiée, interrompez la connexion. N’exposez pas le port de gestion sur Internet.
 - **Page devenue inaccessible après un ancien amorçage :** si l’archive utilisée était 0.2.2-rc2 ou antérieure, suivez le contrôle local [Rétablir HTTPS après un ancien amorçage](MISE-A-JOUR-APPLICATION.md#rétablir-https-après-un-ancien-amorçage).
+- **Téléchargement impossible ou nom GitHub introuvable :** contrôlez la connexion Internet, le DNS et l’heure du panneau. En machine virtuelle, vérifiez aussi le réseau NAT et le résolveur fournis par l’hyperviseur ; ne désactivez pas la vérification HTTPS ou la signature pour contourner l’erreur.
 - **Aucune carte de mise à jour applicative :** l’ISO 0.1.0-rc3 ne contient pas le canal ; effectuez l’amorçage de la section 5 sur une installation reconnue.
 - **Aucune version proposée :** vérifiez l’accès HTTPS à GitHub, l’horloge et la version installée ; le panneau peut déjà être à jour.
 - **Installation interrompue :** notez l’étape et le message sans photographier les mots de passe. Conservez le disque virtuel pour diagnostic.
