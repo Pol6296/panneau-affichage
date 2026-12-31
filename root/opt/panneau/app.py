@@ -767,6 +767,12 @@ def welcome():
     url=addr.read_text().strip() if addr.exists() else 'Réseau en attente'
     return '<!doctype html><meta http-equiv="refresh" content="30"><meta charset="utf-8"><style>body{background:#101727;color:#e8eefb;font:24px system-ui;display:grid;place-items:center;height:90vh}</style><main><h1>Panneau prêt</h1><p>Gestion : '+url+'</p></main>'
 
+@app.get('/internal/blank')
+def blank():
+    if request.remote_addr not in ('127.0.0.1', '::1'):
+        abort(403)
+    return '<!doctype html><meta charset="utf-8"><title>Affichage</title><style>html,body{margin:0;background:#000}</style>'
+
 @app.get('/internal/show/<ident>')
 def display(ident):
     if request.remote_addr not in ('127.0.0.1', '::1'):
@@ -991,7 +997,8 @@ def player_loop():
                 elif changed:
                     tabs = json.load(urllib.request.urlopen('http://127.0.0.1:9222/json/list', timeout=2))
                     page = next(t for t in tabs if t.get('type') == 'page')
-                    cdp_command(page, 'Page.navigate', {'url': 'http://127.0.0.1:8089/internal/welcome'})
+                    destination = 'blank' if any(i['enabled'] for i in state['items']) else 'welcome'
+                    cdp_command(page, 'Page.navigate', {'url': 'http://127.0.0.1:8089/internal/' + destination})
                     KIOSK_TABS.clear()
                     KIOSK_VISIBLE = page['id']
                 last_generation = state['generation']

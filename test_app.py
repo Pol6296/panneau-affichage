@@ -20,6 +20,8 @@ with tempfile.TemporaryDirectory() as work:
   item={'name':'Test','kind':'website','url':'https://example.org/'}
   assert post('items',item).status_code==401
   assert c.get('/api/media-preview/anything',base_url='https://localhost').status_code==401
+  assert c.get('/internal/blank',base_url='http://127.0.0.1',environ_base={'REMOTE_ADDR':'192.0.2.1'}).status_code==403
+  assert c.get('/internal/blank',base_url='http://127.0.0.1').status_code==200
   assert post('login',{'account':'inconnu','password':pwd}).status_code==401
   assert post('login',{'password':pwd}).status_code==401
   assert post('login',{'account':'essai','password':'incorrect'}).status_code==401
