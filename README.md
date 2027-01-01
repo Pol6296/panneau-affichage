@@ -1,4 +1,4 @@
-# Panneau d’affichage • 0.2.3-rc1
+# Panneau d’affichage • 0.2.4-rc1
 
 ![Mini-PC piloté depuis un ordinateur portable et diffusant un tableau de supervision sur un écran mural](docs/images/panneau-affichage.png)
 
@@ -6,7 +6,7 @@
 
 ## Mise à jour de l’application
 
-L’image **0.2.3-rc1** intègre le canal de mise à jour. Les versions suivantes s’installent depuis **Dépannage → Mises à jour de l’application**. L’ancienne ISO 0.1.0-rc3 utilise la procédure d’amorçage du tutoriel. Retrouvez les usages et les limites matérielles dans les [notes 0.2.3-rc1](NOUVEAUTES-0.2.3.md).
+L’image **0.2.4-rc1** intègre le canal de mise à jour. Les versions suivantes s’installent depuis **Dépannage → Mises à jour de l’application**. L’ancienne ISO 0.1.0-rc3 utilise la procédure d’amorçage du tutoriel. Retrouvez les usages et les limites matérielles dans les [notes 0.2.4-rc1](NOUVEAUTES-0.2.4.md).
 
 ![Démonstration fictive : rechercher et installer une mise à jour de l’application](docs/animations/maj.gif)
 
@@ -14,12 +14,12 @@ L’image **0.2.3-rc1** intègre le canal de mise à jour. Les versions suivante
 
 ## Télécharger et installer
 
-[Télécharger la version 0.2.3-rc1 sur GitHub](https://github.com/Pol6296/panneau-affichage/releases/tag/v0.2.3-rc1) · [Tutoriel de A à Z](TUTORIEL.md)
+[Télécharger la version 0.2.4-rc1 sur GitHub](https://github.com/Pol6296/panneau-affichage/releases/tag/v0.2.4-rc1) · [Tutoriel de A à Z](TUTORIEL.md)
 
 ## Installation rapide
 
 > [!IMPORTANT]
-> Commencez par une machine virtuelle isolée. Pour un mini-PC, vérifiez les [prérequis matériels](NOUVEAUTES-0.2.3.md) et prévoyez un disque dédié. L’assistant efface le disque choisi.
+> Commencez par une machine virtuelle isolée. Pour un mini-PC, vérifiez les [prérequis matériels](NOUVEAUTES-0.2.4.md) et prévoyez un disque dédié. L’assistant efface le disque choisi.
 
 ```mermaid
 flowchart LR
@@ -34,12 +34,12 @@ flowchart LR
 
 ### 1. Préparer le support
 
-Sur la [page de la version](https://github.com/Pol6296/panneau-affichage/releases/tag/v0.2.3-rc1), téléchargez les deux parties de l’image (`.iso.001` et `.iso.002`) et le fichier `.sha256`. Assemblez les parties pour obtenir `panneau-0.2.3-rc1-amd64.iso` en suivant le [tutoriel de téléchargement](TUTORIEL.md#nouvelle-installation-avec-liso-023-rc1).
+Sur la [page de la version](https://github.com/Pol6296/panneau-affichage/releases/tag/v0.2.4-rc1), téléchargez les deux parties de l’image (`.iso.001` et `.iso.002`) et le fichier `.sha256`. Assemblez les parties pour obtenir `panneau-0.2.4-rc1-amd64.iso` en suivant le [tutoriel de téléchargement](TUTORIEL.md#nouvelle-installation-avec-liso-024-rc1).
 
 Dans PowerShell, ouvrez le dossier de l’image et lancez la commande suivante.
 
 ```powershell
-Get-FileHash .\panneau-0.2.3-rc1-amd64.iso -Algorithm SHA256
+Get-FileHash .\panneau-0.2.4-rc1-amd64.iso -Algorithm SHA256
 ```
 
 Comparez le résultat à l’empreinte fournie par l’équipe. **En cas de différence, arrêtez-vous.**

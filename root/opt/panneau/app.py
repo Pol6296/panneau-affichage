@@ -3,7 +3,10 @@
 import hmac
 import copy
 import datetime
+import html
 import json
+import logging
+import math
 import os
 import secrets
 import shutil
@@ -21,19 +24,337 @@ from werkzeug.security import check_password_hash, generate_password_hash
 import websocket
 import metrics
 import history
-from panneau_planning import Planner, ZONE, minute
+from panneau_planning import (Planner, ZONE, active_at, default_program, minute,
+                              resolve_fallback, resolve_program, validate_program)
+
+
+class VideoJobError(Exception):
+    def __init__(self, message, status_code=400):
+        super().__init__(message)
+        self.status_code = status_code
+
+
+class VideoJobCancelled(Exception):
+    pass
+
+
+class VideoJobs:
+    """Run one conversion at a time in the single web service process."""
+
+    ACTIVE = {'queued', 'running', 'cancelling'}
+    PROFILES = {720: (1280, '5M', '10M'), 1080: (1920, '8M', '16M')}
+    FORMATS = {'.mp4': 'mov', '.webm': 'matroska'}
+    PUBLIC_FIELDS = ('id', 'source_id', 'height', 'state', 'progress', 'error')
+    RETENTION = 24 * 3600
+
+    def __init__(self, directory, *, disk_reserve=2 * 1024**3, max_output_bytes=64 * 1024**3):
+        self.directory = Path(directory).absolute()
+        self.disk_reserve = disk_reserve
+        self.max_output_bytes = max_output_bytes
+        self.lock = threading.Lock()
+        self.records = {}
+        self.active_id = None
+        self.stop_requested = threading.Event()
+        self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self._recover()
+
+    @staticmethod
+    def available():
+        return bool(shutil.which('ffmpeg') and shutil.which('ffprobe'))
+
+    @classmethod
+    def _public(cls, record):
+        return {key: record[key] for key in cls.PUBLIC_FIELDS}
+
+    def _record(self, ident):
+        try:
+            return self.records[ident]
+        except KeyError:
+            raise VideoJobError('Préparation introuvable.', 404) from None
+
+    def _save(self, record):
+        directory = self.directory / record['id']
+        temporary = directory / 'status.tmp'
+        temporary.write_text(json.dumps(record, ensure_ascii=False), encoding='utf-8')
+        os.replace(temporary, directory / 'status.json')
+
+    @staticmethod
+    def _remove_artifact(path):
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            logging.getLogger(__name__).warning('Nettoyage différé pour un fichier de préparation vidéo')
+
+    def _recover(self):
+        for directory in self.directory.iterdir():
+            if not directory.is_dir() or directory.is_symlink() or len(directory.name) != 32:
+                continue
+            if any(char not in '0123456789abcdef' for char in directory.name):
+                continue
+            for name in ('output.part.mp4', 'progress.log', 'status.tmp'):
+                self._remove_artifact(directory / name)
+            try:
+                record = json.loads((directory / 'status.json').read_text(encoding='utf-8'))
+                if record['id'] != directory.name:
+                    continue
+                self._public(record)
+                record['created_at'] = float(record['created_at'])
+            except (OSError, ValueError, TypeError, KeyError):
+                (directory / 'output.mp4').unlink(missing_ok=True)
+                continue
+            if record['state'] in self.ACTIVE:
+                record.update(state='interrupted', error='Préparation interrompue par un redémarrage.')
+                self._save(record)
+            if record['state'] == 'succeeded' and not (directory / 'output.mp4').is_file():
+                record.update(state='failed', error='La copie préparée est introuvable.')
+                self._save(record)
+            if record['state'] != 'succeeded':
+                (directory / 'output.mp4').unlink(missing_ok=True)
+            self.records[record['id']] = record
+        self._prune()
+
+    def _prune(self):
+        expired = time.time() - self.RETENTION
+        for ident, record in list(self.records.items()):
+            if record['state'] in self.ACTIVE or record.get('finished_at', record['created_at']) >= expired:
+                continue
+            directory = self.directory / ident
+            for name in ('output.part.mp4', 'progress.log', 'status.tmp'):
+                self._remove_artifact(directory / name)
+            if any((directory / name).exists() for name in ('output.part.mp4', 'progress.log', 'status.tmp')):
+                continue
+            (directory / 'output.mp4').unlink(missing_ok=True)
+            (directory / 'status.json').unlink(missing_ok=True)
+            directory.rmdir()
+            del self.records[ident]
+
+    def start(self, source, height, source_id, *, source_suffix=None):
+        if type(height) is not int or height not in self.PROFILES:
+            raise VideoJobError('Choisissez une préparation en 720p ou 1080p.')
+        source = Path(source).absolute()
+        demuxer = self.FORMATS.get((source_suffix or source.suffix).lower())
+        if not demuxer or not source.is_file():
+            raise VideoJobError('Vidéo MP4 ou WebM introuvable ou non prise en charge.')
+        if not self.available():
+            raise VideoJobError('La préparation vidéo nécessite FFmpeg et FFprobe sur le panneau.', 503)
+        with self.lock:
+            if self.active_id is not None:
+                raise VideoJobError('Une préparation vidéo est déjà en cours.', 409)
+            self._prune()
+            if shutil.disk_usage(self.directory).free <= self.disk_reserve:
+                raise VideoJobError('Espace disque insuffisant pour préparer la vidéo.', 507)
+            ident = uuid.uuid4().hex
+            record = dict(id=ident, source_id=source_id, height=height, state='queued',
+                          progress=None, error=None, created_at=time.time())
+            self.stop_requested.clear()
+            worker = threading.Thread(target=self._run, args=(record, source, demuxer), daemon=True)
+            directory = self.directory / ident
+            directory.mkdir(mode=0o700)
+            try:
+                self._save(record)
+                self.records[ident] = record
+                self.active_id = ident
+                worker.start()
+            except (OSError, RuntimeError):
+                self.active_id = None
+                self.records.pop(ident, None)
+                for name in ('status.tmp', 'status.json'):
+                    (directory / name).unlink(missing_ok=True)
+                directory.rmdir()
+                raise VideoJobError('Impossible de démarrer la préparation vidéo.', 503) from None
+            return self._public(record)
+
+    def status(self, ident):
+        with self.lock:
+            return self._public(self._record(ident))
+
+    def latest(self, source_id):
+        with self.lock:
+            matching = (record for record in self.records.values() if record['source_id'] == source_id)
+            record = max(matching, key=lambda record: record['created_at'], default=None)
+            return self._public(record) if record is not None else None
+
+    def cancel(self, ident):
+        with self.lock:
+            record = self._record(ident)
+            if record['state'] in self.ACTIVE:
+                self.stop_requested.set()
+                record['state'] = 'cancelling'
+                self._save(record)
+            return self._public(record)
+
+    def result_path(self, ident):
+        with self.lock:
+            if self._record(ident)['state'] != 'succeeded':
+                raise VideoJobError('La copie préparée est indisponible.', 409)
+            result = self.directory / ident / 'output.mp4'
+            if not result.is_file():
+                raise VideoJobError('La copie préparée est introuvable.', 404)
+            return result
+
+    def discard(self, ident):
+        with self.lock:
+            record = self._record(ident)
+            if record['state'] in self.ACTIVE:
+                raise VideoJobError('La préparation vidéo est encore en cours.', 409)
+            if record['state'] == 'succeeded':
+                record['state'] = 'discarded'
+                self._save(record)
+                (self.directory / ident / 'output.mp4').unlink(missing_ok=True)
+
+    @staticmethod
+    def _command(program):
+        executable = shutil.which(program)
+        if not executable:
+            raise VideoJobError('La préparation vidéo nécessite FFmpeg et FFprobe sur le panneau.', 503)
+        nice = shutil.which('nice') if os.name == 'posix' else None
+        return [nice, '-n', '15', executable] if nice else [executable]
+
+    def _check_cancelled(self):
+        if self.stop_requested.is_set():
+            raise VideoJobCancelled
+
+    @staticmethod
+    def _terminate(process):
+        if process.poll() is None:
+            process.terminate()
+        try:
+            process.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+
+    def _probe_duration(self, source, demuxer):
+        command = self._command('ffprobe') + [
+            '-v', 'error', '-protocol_whitelist', 'file', '-threads', '1',
+            '-f', demuxer, '-select_streams', 'V:0', '-show_entries',
+            'stream=index,duration:format=duration', '-of', 'json', str(source),
+        ]
+        deadline = time.monotonic() + 30
+        with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL) as process:
+            try:
+                while True:
+                    self._check_cancelled()
+                    try:
+                        output, _ = process.communicate(timeout=0.25)
+                        break
+                    except subprocess.TimeoutExpired:
+                        if time.monotonic() >= deadline:
+                            raise VideoJobError('L’analyse de la vidéo a pris trop de temps.') from None
+            finally:
+                self._terminate(process)
+        try:
+            info = json.loads(output)
+            stream = info['streams'][0]
+            if process.returncode:
+                raise ValueError
+        except (ValueError, KeyError, IndexError):
+            raise VideoJobError('La vidéo est illisible ou ne contient aucune piste vidéo.') from None
+        for value in (stream.get('duration'), info.get('format', {}).get('duration')):
+            try:
+                duration = float(value)
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(duration) and duration > 0:
+                return duration
+        return None
+
+    def _check_storage(self, staged):
+        if shutil.disk_usage(self.directory).free <= self.disk_reserve:
+            raise VideoJobError('Espace disque insuffisant pour terminer la préparation.', 507)
+        if staged.exists() and staged.stat().st_size > self.max_output_bytes:
+            raise VideoJobError('La copie préparée dépasse la taille maximale autorisée.', 413)
+
+    def _transcode(self, record, source, demuxer, duration, directory):
+        height = record['height']
+        width, max_rate, buffer_size = self.PROFILES[height]
+        staged = directory / 'output.part.mp4'
+        progress_path = directory / 'progress.log'
+        scale = (f"scale=w='min(iw,{width})':h='min(ih,{height})'"
+                 ':force_original_aspect_ratio=decrease:force_divisible_by=2')
+        command = self._command('ffmpeg') + [
+            '-nostdin', '-nostats', '-loglevel', 'error', '-xerror', '-n',
+            '-protocol_whitelist', 'file', '-threads', '1', '-f', demuxer, '-i', str(source),
+            '-map', '0:V:0', '-map', '0:a:0?', '-map_metadata', '-1', '-map_chapters', '-1',
+            '-filter_threads', '1', '-vf', scale, '-r', '25', '-c:v', 'libx264', '-threads', '1',
+            '-preset', 'veryfast', '-crf', '23', '-maxrate', max_rate, '-bufsize', buffer_size,
+            '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-ac', '2', '-b:a', '128k', '-movflags', '+faststart',
+            '-progress', 'pipe:1', str(staged),
+        ]
+        with progress_path.open('wb') as progress_output, progress_path.open('rb') as progress_input:
+            with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=progress_output,
+                                  stderr=subprocess.DEVNULL) as process:
+                try:
+                    while process.poll() is None:
+                        self.stop_requested.wait(0.5)
+                        self._check_cancelled()
+                        self._check_storage(staged)
+                        for line in progress_input:
+                            if duration and line.startswith(b'out_time_us='):
+                                value = line.partition(b'=')[2].strip()
+                                if value.isdigit():
+                                    percent = min(99, int(int(value) / 10000 / duration))
+                                    with self.lock:
+                                        record['progress'] = max(record['progress'] or 0, percent)
+                finally:
+                    self._terminate(process)
+        if process.returncode or not staged.is_file() or not staged.stat().st_size:
+            raise VideoJobError('Échec de la conversion de la vidéo.')
+        self._check_storage(staged)
+        return staged
+
+    def _run(self, record, source, demuxer):
+        directory = self.directory / record['id']
+        state, error = 'failed', None
+        try:
+            with self.lock:
+                self._check_cancelled()
+                record['state'] = 'running'
+                self._save(record)
+            duration = self._probe_duration(source, demuxer)
+            staged = self._transcode(record, source, demuxer, duration, directory)
+            with self.lock:
+                self._check_cancelled()
+                os.chmod(staged, 0o600)
+                os.replace(staged, directory / 'output.mp4')
+                state = 'succeeded'
+        except VideoJobCancelled:
+            state = 'cancelled'
+        except VideoJobError as exc:
+            error = str(exc)
+        except Exception:
+            logging.getLogger(__name__).exception('Échec de la tâche de préparation vidéo')
+            error = 'La préparation vidéo a échoué.'
+        finally:
+            with self.lock:
+                try:
+                    if self.stop_requested.is_set():
+                        state, error = 'cancelled', None
+                    record.update(state=state, error=error, finished_at=time.time())
+                    if state == 'succeeded':
+                        record['progress'] = 100
+                    self._save(record)
+                    if state != 'succeeded':
+                        self._remove_artifact(directory / 'output.mp4')
+                    for name in ('output.part.mp4', 'progress.log'):
+                        self._remove_artifact(directory / name)
+                finally:
+                    self.active_id = None
+
 
 ROOT = Path(os.environ.get('PANNEAU_DATA', '/var/lib/panneau'))
 ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
 MEDIA = ROOT / 'medias'
 MEDIA.mkdir(mode=0o700, exist_ok=True)
 STATE = ROOT / 'state.json'
+PROGRAM = ROOT / 'program.json'
 AUTH = ROOT / 'auth.json'
 OPERATOR = ROOT / 'operator.json'
 OPERATOR_ROUTES = {
     'get_session', 'logout', 'get_state', 'upload', 'media_import_start',
     'media_import_chunk', 'media_preview', 'settings', 'edit_item',
-    'remove_item', 'get_planning',
+    'remove_item', 'get_planning', 'get_program', 'preview_program_item',
 }
 PLANNER = Planner(ROOT)
 LOCK = threading.RLock()
@@ -43,12 +364,14 @@ WEBSITE_ZOOMS = (50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200)
 KIOSK_TABS = {}
 KIOSK_VISIBLE = None
 DISPLAY_ERROR = None
+DISPLAY_STATUS = None
 REMOTE_UNTIL = 0
 REMOTE_TERMINAL = None
 MAX_UPLOAD = 1024 * 1024 * 1024
 MAX_MEDIA = 64 * 1024**3
 CHUNK_SIZE = 8 * 1024**2
 DISK_RESERVE = 2 * 1024**3
+VIDEO_JOBS = None
 ALLOWED = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.mp4', '.webm'}
 DEFAULT = {'items': [], 'mode': 'single', 'selected': '', 'seconds': 30, 'loop': True, 'finish_videos': True, 'video_sound': False, 'generation': 0}
 
@@ -78,6 +401,40 @@ def save(state):
         os.chmod(tmp, 0o600)
         os.replace(tmp, STATE)
 
+
+def load_program():
+    if not PROGRAM.exists():
+        return default_program()
+    return validate_program(json.loads(PROGRAM.read_text(encoding='utf-8')))
+
+
+def publish_program(document):
+    with LOCK:
+        current = load_program()
+        if not isinstance(document, dict) or type(document.get('revision')) is not int:
+            raise ValueError('Révision de diffusion requise.')
+        if document['revision'] != current['revision']:
+            return None
+        clean = validate_program(document, load()['items'])
+        clean['revision'] += 1
+        temporary = PROGRAM.with_suffix('.tmp')
+        with temporary.open('w', encoding='utf-8') as stream:
+            temporary.chmod(0o600)
+            json.dump(clean, stream, ensure_ascii=False)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, PROGRAM)
+        return clean
+
+
+def program_references(program, ident):
+    uses = [row['name'] for row in program['playlists']
+            if any(entry['item_id'] == ident for entry in row['entries'])]
+    if (program.get('fallback') or {}).get('item_id') == ident:
+        uses.append('Contenu de secours')
+    return uses
+
+
 def protected(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
@@ -96,6 +453,32 @@ def protected(fn):
         return fn(*args, **kwargs)
     return wrapper
 
+
+@app.get('/api/program')
+@protected
+def get_program():
+    try:
+        program = load_program()
+    except (OSError, ValueError):
+        return jsonify(error='Programmation indisponible.'), 503
+    status = DISPLAY_STATUS
+    if not status or time.time() - status['at'] > 16:
+        status = {'kind': 'unknown', 'at': status['at'] if status else None, 'next': None}
+    return jsonify(program=program, display=status, error_display=DISPLAY_ERROR)
+
+
+@app.post('/api/program')
+@protected
+def save_program():
+    try:
+        document = publish_program(request.get_json(silent=True))
+    except (ValueError, KeyError) as exc:
+        return jsonify(error=str(exc)), 400
+    except OSError:
+        return jsonify(error='Impossible d’enregistrer la programmation.'), 503
+    if document is None:
+        return jsonify(error='La diffusion a changé. Rechargez la programmation avant de publier.'), 409
+    return jsonify(program=document)
 
 def read_operator():
     try:
@@ -193,7 +576,14 @@ def get_state():
     stat = shutil.disk_usage(ROOT)
     s['free_bytes'] = stat.free
     s['display_error'] = DISPLAY_ERROR
+    try:
+        program = load_program()
+    except (ValueError, OSError):
+        program = default_program()
     for item in s['items']:
+        item['references'] = program_references(program, item['id'])
+        if s['selected'] == item['id'] or item.get('enabled'):
+            item['references'].append('Configuration de diffusion')
         if item['kind'] in ('image', 'video'):
             try:
                 item['bytes'] = (MEDIA / item['file']).stat().st_size
@@ -224,6 +614,96 @@ def get_state():
     except (OSError, ValueError, subprocess.SubprocessError):
         s['vpn_error'] = 'État du VPN indisponible.'
     return jsonify(s)
+
+
+def video_jobs():
+    global VIDEO_JOBS
+    with LOCK:
+        if VIDEO_JOBS is None:
+            VIDEO_JOBS = VideoJobs(ROOT / 'video-jobs', disk_reserve=DISK_RESERVE, max_output_bytes=MAX_MEDIA)
+        return VIDEO_JOBS
+
+
+def video_item(state, ident):
+    item = next((i for i in state['items'] if i['id'] == ident and i['kind'] == 'video'), None)
+    if item is None:
+        raise VideoJobError('Vidéo introuvable.', 404)
+    return item
+
+
+@app.route('/api/items/<ident>/optimization', methods=['GET', 'POST'])
+@protected
+def optimize_item(ident):
+    try:
+        jobs = video_jobs()
+        item = video_item(load(), ident)
+        if request.method == 'GET':
+            return jsonify(available=jobs.available(), job=jobs.latest(ident))
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            raise VideoJobError('Choisissez un profil vidéo.')
+        job = jobs.start(MEDIA / item['file'], data.get('height'), ident)
+        return jsonify(job=job), 202
+    except VideoJobError as exc:
+        return jsonify(error=str(exc)), exc.status_code
+    except OSError:
+        return jsonify(error='Préparation vidéo indisponible.'), 503
+
+
+@app.post('/api/items/<ident>/optimization/<job_id>')
+@protected
+def optimize_item_action(ident, job_id):
+    data = request.get_json(silent=True)
+    action = data.get('action') if isinstance(data, dict) else None
+    if action not in ('cancel', 'add', 'select'):
+        return jsonify(error='Action vidéo inconnue.'), 400
+    try:
+        jobs = video_jobs()
+        job = jobs.status(job_id)
+        if job['source_id'] != ident:
+            raise VideoJobError('Préparation introuvable.', 404)
+        if action == 'cancel':
+            return jsonify(job=jobs.cancel(job_id))
+        with LOCK:
+            state = load()
+            original = video_item(state, ident)
+            published = next((item for item in state['items']
+                              if item.get('optimization_id') == job_id), None)
+            if published:
+                return jsonify(job=job, item=published)
+            staged = jobs.result_path(job_id)
+            filename = job_id + '.mp4'
+            target = MEDIA / filename
+            try:
+                os.link(staged, target)
+            except FileExistsError:
+                if not target.samefile(staged):
+                    raise
+            if action == 'select':
+                published = original
+                published['optimized_file'] = filename
+            else:
+                published = {key: value for key, value in original.items()
+                             if key not in ('optimized_file', 'optimization_id', 'schedule')}
+                published.update(id=job_id, file=filename, enabled=False)
+                published['name'] = original['name'][:100] + ' · ' + str(job['height']) + 'p'
+                state['items'].append(published)
+            published['optimization_id'] = job_id
+            try:
+                save(state)
+            except Exception:
+                target.unlink(missing_ok=True)
+                raise
+        try:
+            jobs.discard(job_id)
+            job = jobs.status(job_id)
+        except (OSError, VideoJobError):
+            pass
+        return jsonify(job=job, item=published)
+    except VideoJobError as exc:
+        return jsonify(error=str(exc)), exc.status_code
+    except OSError:
+        return jsonify(error='Impossible d’enregistrer la copie préparée.'), 503
 
 @app.get('/api/metrics')
 @protected
@@ -622,6 +1102,8 @@ def remove_item(ident):
             abort(404)
         if session.get('role') == 'operator' and removed['kind'] not in ('image', 'video'):
             abort(403)
+        if program_references(load_program(), ident):
+            return jsonify(error='Retirez ce contenu de la programmation avant de le retirer de la bibliothèque.'), 409
         state['items'] = [item for item in state['items'] if item['id'] != ident]
         if state['selected'] == ident:
             state['selected'] = ''
@@ -720,6 +1202,16 @@ def app_update_status():
     if d.get('phase') and not busy:
         d.update(error='Opération interrompue. Relancez une recherche.',checked=0,phase='')
     d.update(busy=busy,ready=not busy and bool(d.get('release')) and 0<=time.time()-d.get('checked',0)<3600)
+    if not busy and not d.get('error') and d.get('installed'):
+        # A caller reaching this endpoint already has a working HTTPS and web
+        # path. Query the actual service states before reporting restart health.
+        try:
+            services = subprocess.check_output(
+                ['/usr/bin/systemctl', 'show', '-p', 'ActiveState', '--value', 'panneau-web', 'panneau-nginx'],
+                text=True, timeout=3).split()
+            d['services_ready'] = len(services) == 2 and all(service == 'active' for service in services)
+        except (OSError, subprocess.SubprocessError):
+            d['services_ready'] = None
     return d
 
 @app.route('/api/app-update',methods=['GET','POST'])
@@ -811,7 +1303,7 @@ def media(ident):
     item = next((x for x in load()['items'] if x['id'] == ident and x['kind'] in ('image', 'video')), None)
     if not item:
         abort(404)
-    return send_file(MEDIA / item['file'], conditional=True)
+    return send_file(MEDIA / item.get('optimized_file', item['file']), conditional=True)
 
 @app.get('/api/media-preview/<ident>')
 @protected
@@ -819,7 +1311,43 @@ def media_preview(ident):
     item = next((x for x in load()['items'] if x['id'] == ident and x['kind'] in ('image', 'video')), None)
     if not item:
         abort(404)
-    return send_file(MEDIA / item['file'], conditional=True)
+    filename = item['file'] if request.args.get('original') == '1' else item.get('optimized_file', item['file'])
+    return send_file(MEDIA / filename, conditional=True)
+
+
+def portrait_frame(content, orientation, fit='contain'):
+    if fit not in ('contain', 'cover', 'fill'):
+        fit = 'contain'
+    size = 'width:100dvw;height:100dvh' if not orientation else 'width:100dvh;height:100dvw'
+    return ('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+            '<style>html,body{margin:0;background:#000;color:white;overflow:hidden}'
+            'main{position:absolute;top:50%;left:50%;display:grid;place-items:center;'
+            f'{size};transform:translate(-50%,-50%) rotate({orientation}deg)}}'
+            f'img,video,iframe{{width:100%;height:100%;border:0;object-fit:{fit}}}'
+            'p{margin:1em;font:clamp(20px,5vmin,78px) system-ui;text-align:center;'
+            'overflow-wrap:anywhere;white-space:pre-wrap}</style><main>' + content + '</main>')
+
+
+@app.get('/api/program/preview/<ident>')
+@protected
+def preview_program_item(ident):
+    orientation = request.args.get('orientation', '0')
+    if orientation not in ('0', '90', '270'):
+        abort(400)
+    item = next((i for i in load()['items'] if i['id'] == ident), None)
+    if not item:
+        abort(404)
+    if item['kind'] in ('image', 'video'):
+        source = '/api/media-preview/' + urllib.parse.quote(ident, safe='')
+        content = (f'<img alt="" src="{source}">' if item['kind'] == 'image'
+                   else f'<video muted controls playsinline src="{source}"></video>')
+    else:
+        url = item.get('url', '')
+        if not valid_url(url):
+            abort(400)
+        content = (f'<iframe title="Aperçu de la page" referrerpolicy="no-referrer" '
+                   f'sandbox="allow-scripts allow-forms" src="{html.escape(url, quote=True)}"></iframe>')
+    return portrait_frame(content, int(orientation), item.get('fit', 'contain'))
 
 @app.get('/internal/welcome')
 def welcome():
@@ -843,12 +1371,22 @@ def display(ident):
     item = next((x for x in state['items'] if x['id'] == ident), None)
     if not item or item['kind'] not in ('image', 'video'):
         abort(404)
-    loop_video = state['loop'] and not (state['mode'] == 'rotation' and state.get('finish_videos', True))
-    tag = '<img src="/internal/media/' + ident + '">' if item['kind'] == 'image' else '<video autoplay playsinline ' + ('' if state.get('video_sound', False) else 'muted ') + ('loop ' if loop_video else '') + 'src="/internal/media/' + ident + '"></video>'
-    fit = item.get('fit', 'contain')
-    if fit not in ('contain', 'cover', 'fill'):
-        fit = 'contain'
-    return '<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#000;width:100%;height:100%;overflow:hidden}img,video{width:100vw;height:100vh;object-fit:' + fit + '}</style>' + tag
+    rotation = state['mode'] == 'rotation' or request.args.get('rotation') == '1'
+    loop_video = state['loop'] and not (rotation and state.get('finish_videos', True))
+    ident = urllib.parse.quote(ident, safe='')
+    tag = '<img alt="" src="/internal/media/' + ident + '">' if item['kind'] == 'image' else '<video autoplay playsinline ' + ('' if state.get('video_sound', False) else 'muted ') + ('loop ' if loop_video else '') + 'src="/internal/media/' + ident + '"></video>'
+    return portrait_frame(tag, load_program()['orientation'], item.get('fit', 'contain'))
+
+
+@app.get('/internal/program-message')
+def display_program_message():
+    if request.remote_addr not in ('127.0.0.1', '::1'):
+        abort(403)
+    program = load_program()
+    result = (resolve_fallback(program) if request.args.get('fallback') == '1'
+              else resolve_program(program, datetime.datetime.now(ZONE)))
+    content = '<p>' + html.escape(result['text']) + '</p>' if result['kind'] == 'text' else ''
+    return portrait_frame(content, program['orientation'])
 
 def cdp_command(page, method, params=None):
     ws = websocket.create_connection(page['webSocketDebuggerUrl'], timeout=3, origin='http://127.0.0.1:9222')
@@ -903,15 +1441,22 @@ def repair_grafana_short_redirect(original, landed):
     except (ValueError,TypeError):
         return None
 
-def website_display_script(zoom, crop=False):
+def website_display_script(zoom, crop=False, orientation=0):
     css = '''#weather-forecast-v3-layout-root{position:fixed!important;top:0!important;left:0!important;transform:none!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#152947!important;z-index:2147483640!important;}
 #weather-forecast-v3-layout-root>div{width:min(100%,1260px)!important;margin:0 auto!important;}
 #weather-forecast-v3-layout-root>div>:not([id^="WeatherAboveFold"]):not([id^="WeatherForecast"]){display:none!important}'''
-    return '''(()=>{if(!document.documentElement)return;document.documentElement.style.zoom=ZOOM;
+    return '''(()=>{if(!document.documentElement)return;if(ZOOM!==null)document.documentElement.style.zoom=ZOOM;
+      const angle=ORIENTATION;
+      if(angle){
+        let frame=document.getElementById('panneau-page-orientation');
+        if(!frame){frame=document.createElement('style');frame.id='panneau-page-orientation';(document.head||document.documentElement).appendChild(frame)}
+        const layout='html{width:100vh!important;height:100vw!important;overflow:hidden!important;position:fixed!important;top:50%!important;left:50%!important;transform:translate(-50%,-50%) rotate('+angle+'deg)!important}';
+        if(frame.textContent!==layout)frame.textContent=layout
+      }else document.getElementById('panneau-page-orientation')?.remove();
       if(CROP && location.hostname==='www.msn.com' && location.pathname.startsWith('/fr-fr/meteo/previsions/')){
         let s=document.getElementById('panneau-weather-crop');if(!s){s=document.createElement('style');s.id='panneau-weather-crop';(document.head||document.documentElement).appendChild(s)}if(s.textContent!==CSS)s.textContent=CSS;
         let root=document.getElementById('weather-forecast-v3-layout-root');if(root&&root.parentElement!==document.body)document.body.appendChild(root)
-      }})()'''.replace('ZOOM',json.dumps(str(zoom)+'%')).replace('CROP','true' if crop else 'false').replace('CSS',json.dumps(css))
+      }})()'''.replace('ZOOM',json.dumps(f'{zoom}%' if zoom is not None else None)).replace('CROP','true' if crop else 'false').replace('CSS',json.dumps(css)).replace('ORIENTATION',str(orientation))
 
 def video_waiting(page, url, progress, now):
     # Only inspect the local media tab. A broken or stalled video must never block rotation.
@@ -974,8 +1519,40 @@ def display_failure(item, status):
     return None
 
 
+def display_plan(state, program, at, force_fallback=False, closed=False):
+    eligible = {i['id']: i for i in state['items'] if i['enabled'] and item_available(i, at)}
+    legacy = list(eligible.values()) if state['mode'] == 'rotation' else [
+        item for key, item in eligible.items() if key == state['selected']]
+    target = resolve_program(program, at)
+    if closed or target['source'] == 'closure':
+        return 'closure', [], False
+    if force_fallback:
+        target = resolve_fallback(program)
+    elif target['source'] in ('fallback', 'unplanned') and not program['weekly'] and legacy:
+        return 'legacy', legacy, state['mode'] == 'rotation'
+    if target['kind'] == 'legacy':
+        return 'legacy', legacy, state['mode'] == 'rotation'
+    if target['kind'] == 'playlist':
+        entries = [{**eligible[entry['item_id']], 'duration': entry['duration_seconds']}
+                   for entry in target['entries'] if entry['item_id'] in eligible]
+        if entries:
+            return target['source'], entries, True
+        target = resolve_fallback(program)
+    if target['kind'] == 'item':
+        item = next((i for i in state['items'] if i['id'] == target['item_id']), None)
+        if item:
+            return target['source'], [item], False
+    if target['kind'] == 'text':
+        url = 'http://127.0.0.1:8089/internal/program-message'
+        if target['source'] == 'fallback':
+            url += '?fallback=1'
+        return target['source'], [
+            {'id': '_message', 'kind': 'message', 'name': target['text'], 'url': url}], False
+    return target['source'], [], False
+
+
 def player_loop():
-    global KIOSK_VISIBLE, DISPLAY_ERROR
+    global KIOSK_VISIBLE, DISPLAY_ERROR, DISPLAY_STATUS
     last_generation = -1
     next_at = 0
     index = 0
@@ -986,11 +1563,14 @@ def player_loop():
     active_item = None
     inspect_at = 0
     last_available = None
+    last_selection = None
+    retry_at = 0
     while True:
         try:
             if REMOTE_TERMINAL is not None:
                 REMOTE_TERMINAL.poll()
             if time.monotonic()<REMOTE_UNTIL:
+                DISPLAY_STATUS = None
                 was_paused=True
                 time.sleep(1)
                 continue
@@ -1010,43 +1590,80 @@ def player_loop():
                                 cdp_command(page,'Page.navigate',{'url':corrected})
                                 entry['repaired']=True
             state = load()
+            program = load_program()
+            local = datetime.datetime.now(ZONE)
+            now = time.monotonic()
+            screen = PLANNER.load()
+            override = PLANNER.override_status()
+            closed = (override['signal'] == 'off' if override else
+                      screen['enabled'] and not active_at(screen, local))
+            normal_source, normal_items, normal_rotation = display_plan(
+                state, program, local, closed=closed)
+            selection = (program['revision'], normal_source, tuple(i['id'] for i in normal_items))
+            if selection != last_selection:
+                retry_at = 0
+                last_selection = selection
+            if now < retry_at:
+                source, items, rotation = display_plan(
+                    state, program, local, force_fallback=True, closed=closed)
+            else:
+                source, items, rotation = normal_source, normal_items, normal_rotation
             if time.monotonic() >= check_zoom_at:
                 check_zoom_at = time.monotonic() + 3
-                websites = [i for i in state['items'] if i['kind'] == 'website' and i['id'] in KIOSK_TABS]
+                websites = [i for i in state['items'] if i['id'] in KIOSK_TABS and
+                            (i['kind'] == 'website' or (i['kind'] == 'grafana' and
+                             (program['orientation'] or KIOSK_TABS[i['id']].get('portrait'))))]
                 if websites:
                     pages = {p['id']:p for p in json.load(urllib.request.urlopen('http://127.0.0.1:9222/json/list',timeout=2)) if p.get('type')=='page'}
                     for site in websites:
                         page = pages.get(KIOSK_TABS[site['id']]['id'])
-                        zoom = site.get('zoom', 100)
-                        if page and zoom in WEBSITE_ZOOMS:
+                        zoom = site.get('zoom', 100) if site['kind'] == 'website' else None
+                        if page and (zoom is None or zoom in WEBSITE_ZOOMS):
                             crop = site.get('crop') == 'msn_weather'
-                            cdp_command(page, 'Runtime.evaluate', {'expression': website_display_script(zoom, crop)})
-            items = [i for i in state['items'] if i['enabled'] and item_available(i, datetime.datetime.now(ZONE))]
-            available = tuple(i['id'] for i in items)
+                            cdp_command(page, 'Runtime.evaluate', {'expression': website_display_script(zoom, crop, program['orientation'])})
+                            KIOSK_TABS[site['id']]['portrait'] = bool(program['orientation'])
+            available = (program['revision'], source, tuple(i['id'] for i in items))
             changed = state['generation'] != last_generation or available != last_available
-            now = time.monotonic()
             if not changed and active_item and now >= inspect_at:
                 inspect_at = now + 5
                 page = active_item['page']
                 probe = cdp_command(page, 'Runtime.evaluate', {'expression': '''
                     (()=>{const i=document.querySelector('img'),v=document.querySelector('video');
-                    return {brokenImage:!!i&&i.complete&&!i.naturalWidth,brokenVideo:!!v?.error,
+                    return {visible:document.visibilityState==='visible',
+                    brokenImage:!!i&&i.complete&&!i.naturalWidth,brokenVideo:!!v?.error,
+                    video:v?{position:v.currentTime,ended:v.ended}:null,
                     unreachable:location.protocol==='chrome-error:'||
                     (document.readyState==='complete'&&!!document.querySelector('#main-frame-error .error-code'))}})()
                     ''', 'returnByValue': True})
                 metrics = probe.get('result', {}).get('value') or {}
+                if metrics.get('visible') and DISPLAY_STATUS:
+                    DISPLAY_STATUS = {**DISPLAY_STATUS, 'at': int(time.time())}
+                elif not metrics.get('visible'):
+                    last_generation = -1
                 failure = display_failure(active_item['item'], metrics)
+                if active_video and metrics.get('video'):
+                    video = metrics['video']
+                    if video['position'] > active_video['time'] + 0.05 or video['position'] + 1 < active_video['time']:
+                        active_video.update(time=video['position'], last=now)
+                    elif not video['ended'] and now - active_video['last'] >= 30:
+                        failure = 'Vidéo sans progression'
                 if failure:
                     DISPLAY_ERROR = {'message':failure, 'at':int(time.time())}
                     active_item = None
-                    if state['mode'] == 'rotation':
+                    if program['fallback'] and source != 'fallback':
+                        retry_at = now + 30
+                        last_available = None
+                        continue
+                    if rotation:
                         next_at = now
                         active_video = None
                     else:
                         blank_url = 'http://127.0.0.1:8089/internal/blank'
                         cdp_command(page, 'Page.navigate', {'url':blank_url})
-                        KIOSK_TABS[state['selected']]['url'] = blank_url
-            if not changed and now >= next_at and active_video and state['mode'] == 'rotation' and state.get('finish_videos', True):
+                        KIOSK_TABS[active_id]['url'] = blank_url
+                        DISPLAY_STATUS = {'kind':'blank','name':'Écran sans contenu','at':int(time.time()),'next':None}
+                        active_video = None
+            if not changed and now >= next_at and active_video and rotation and state.get('finish_videos', True):
                 try:
                     tabs = json.load(urllib.request.urlopen('http://127.0.0.1:9222/json/list', timeout=2))
                     video_page = next((p for p in tabs if p['id'] == active_video['id']), None)
@@ -1058,23 +1675,28 @@ def player_loop():
                     continue
                 if now - active_video['last'] >= 30:
                     DISPLAY_ERROR = {'message':'Vidéo sans progression', 'at':int(time.time())}
+                    if program['fallback'] and source != 'fallback':
+                        retry_at = now + 30
+                        last_available = None
+                        continue
             if changed or now >= next_at:
-                if active_video and (changed or state['mode'] == 'rotation'):
+                if active_video and (changed or rotation):
                     try:
                         if active_video['page'].get('url') == active_video['url']:
                             cdp_command(active_video['page'], 'Runtime.evaluate', {'expression': 'if(location.href===' + json.dumps(active_video['url']) + ')document.querySelector("video")?.pause()'})
                     except Exception:
                         pass
                     active_video = None
-                if state['mode'] == 'single':
-                    item = next((i for i in items if i['id'] == state['selected']), None)
+                if not rotation:
+                    item = items[0] if items else None
                 else:
                     if changed:
                         index = 0
                     item = items[index % len(items)] if items else None
                     index += 1
                 if item:
-                    url = item['url'] if item['kind'] in ('grafana', 'website') else 'http://127.0.0.1:8089/internal/show/' + item['id']
+                    url = item.get('url') if item['kind'] in ('grafana', 'website', 'message') else (
+                        'http://127.0.0.1:8089/internal/show/' + item['id'] + ('?rotation=1' if rotation else ''))
                     if item['kind'] == 'grafana':
                         url = grafana_kiosk_url(url, item.get('refresh','default'), item.get('time_range','default'), item.get('theme','default'))
                     tabs = json.load(urllib.request.urlopen('http://127.0.0.1:9222/json/list', timeout=2))
@@ -1105,29 +1727,37 @@ def player_loop():
                         cdp_command(page, 'Page.navigate', {'url': url})
                         cached['url'] = url
                         cached.pop('repaired',None)
-                    elif item.get('rickroll') and state['mode'] == 'rotation':
+                    elif item.get('rickroll') and rotation:
                         cdp_command(page, 'Page.reload')
-                    elif item['kind'] == 'video' and state['mode'] == 'rotation':
+                    elif item['kind'] == 'video' and rotation:
                         cdp_command(page, 'Page.reload')
                     cdp_command(page, 'Page.bringToFront')
                     KIOSK_VISIBLE = page['id']
                     active_item = {'page':page, 'item':item}
+                    active_id = item['id']
                     inspect_at = time.monotonic() + 3
+                    DISPLAY_STATUS = {'kind':item['kind'], 'name':item['name'], 'at':int(time.time()),
+                                      'next':items[index % len(items)]['name'] if rotation and len(items) > 1 else None}
                     if item['kind'] == 'video' and (active_video is None or changed):
-                        active_video = {'id': page['id'], 'url': url, 'page': {**page, 'url': url}, 'time': 0, 'last': time.monotonic() + state['seconds']}
+                        active_video = {'id': page['id'], 'url': url, 'page': {**page, 'url': url}, 'time': 0, 'last': time.monotonic()}
                 elif changed:
-                    active_item = None
                     tabs = json.load(urllib.request.urlopen('http://127.0.0.1:9222/json/list', timeout=2))
                     page = next(t for t in tabs if t.get('type') == 'page')
-                    destination = 'blank' if any(i['enabled'] for i in state['items']) else 'welcome'
+                    destination = 'welcome' if source == 'legacy' and not any(i['enabled'] for i in state['items']) else 'blank'
                     cdp_command(page, 'Page.navigate', {'url': 'http://127.0.0.1:8089/internal/' + destination})
                     KIOSK_TABS.clear()
                     KIOSK_VISIBLE = page['id']
+                    active_item = {'page':page, 'item':{'kind':destination}}
+                    inspect_at = time.monotonic() + 3
+                    DISPLAY_STATUS = {'kind':destination, 'name':'Écran sans contenu', 'at':int(time.time()), 'next':None}
                 last_generation = state['generation']
                 last_available = available
-                next_at = time.monotonic() + ((20 if item and item.get('rickroll') else state['seconds']) if state['mode'] == 'rotation' else 60)
+                duration = (item.get('duration') or state['seconds']) if item else state['seconds']
+                next_at = time.monotonic() + ((20 if item and item.get('rickroll') else duration) if rotation else 60)
         except Exception:
             active_item = None
+            DISPLAY_STATUS = None
+            last_available = None
             time.sleep(3)
         time.sleep(1)
 

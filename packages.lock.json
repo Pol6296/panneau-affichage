@@ -880,5 +880,425 @@
     "Version": "1:1.3.dfsg+really1.3.1-1+deb13u1",
     "Filename": "pool/main/z/zlib/libminizip1t64_1.3.dfsg+really1.3.1-1+deb13u1_amd64.deb",
     "SHA256": "141c00221b2e65e289729649b3d7fbab5231ac0339b8e3ad7aaca67e92d62f67"
+  },
+  {
+    "Package": "libchromaprint1",
+    "Version": "1.5.1-7",
+    "Filename": "pool/main/c/chromaprint/libchromaprint1_1.5.1-7_amd64.deb",
+    "SHA256": "ed8decea8352ae56e80862c4630c83f4f863d4eea653382ed8ae43ffacda60b5"
+  },
+  {
+    "Package": "libcjson1",
+    "Version": "1.7.18-3.1+deb13u1",
+    "Filename": "pool/main/c/cjson/libcjson1_1.7.18-3.1+deb13u1_amd64.deb",
+    "SHA256": "e10b7fb966251f4f09690cb35f9e8fed6924194ec2d6973910d9e157cda82657"
+  },
+  {
+    "Package": "libcodec2-1.2",
+    "Version": "1.2.0-3",
+    "Filename": "pool/main/c/codec2/libcodec2-1.2_1.2.0-3_amd64.deb",
+    "SHA256": "d68a3b754be7aa2d724d01d2079c542fc7cfa53eaa4ac89fbc6e63d950c02bd6"
+  },
+  {
+    "Package": "ffmpeg",
+    "Version": "7:7.1.5-0+deb13u1",
+    "Filename": "pool/main/f/ffmpeg/ffmpeg_7.1.5-0+deb13u1_amd64.deb",
+    "SHA256": "8669bc77e55393c14e0dd257ba9a916007cb6da0e1074c9b5e1d53812024f2af"
+  },
+  {
+    "Package": "libavcodec61",
+    "Version": "7:7.1.5-0+deb13u1",
+    "Filename": "pool/main/f/ffmpeg/libavcodec61_7.1.5-0+deb13u1_amd64.deb",
+    "SHA256": "6c07da16b276827973463bdd22607721df1c2877641c753d2418cf6bf49a0f2e"
+  },
+  {
+    "Package": "libavdevice61",
+    "Version": "7:7.1.5-0+deb13u1",
+    "Filename": "pool/main/f/ffmpeg/libavdevice61_7.1.5-0+deb13u1_amd64.deb",
+    "SHA256": "90a1b5e3256960a9297b9767b230da0ea29281acf9532cc08b0de785c3b901fe"
+  },
+  {
+    "Package": "libavfilter10",
+    "Version": "7:7.1.5-0+deb13u1",
+    "Filename": "pool/main/f/ffmpeg/libavfilter10_7.1.5-0+deb13u1_amd64.deb",
+    "SHA256": "55015c70802ac95c8e14d7cba5f6051c649bd8d2dd4971312b754378edff5867"
+  },
+  {
+    "Package": "libavformat61",
+    "Version": "7:7.1.5-0+deb13u1",
+    "Filename": "pool/main/f/ffmpeg/libavformat61_7.1.5-0+deb13u1_amd64.deb",
+    "SHA256": "4b580060cebbd33a25589ba71074e3106caf2826bcdb82cf8936b52960f34fb2"
+  },
+  {
+    "Package": "libavutil59",
+    "Version": "7:7.1.5-0+deb13u1",
+    "Filename": "pool/main/f/ffmpeg/libavutil59_7.1.5-0+deb13u1_amd64.deb",
+    "SHA256": "bb5fe4ea1eef338c8346bf67cc728dac20b94451ad31db391d03d1f2b3fa37c1"
+  },
+  {
+    "Package": "libpostproc58",
+    "Version": "7:7.1.5-0+deb13u1",
+    "Filename": "pool/main/f/ffmpeg/libpostproc58_7.1.5-0+deb13u1_amd64.deb",
+    "SHA256": "4a19b79dac4353419018509568f554df3ce937d2283c859f6454c3fe543135b6"
+  },
+  {
+    "Package": "libswresample5",
+    "Version": "7:7.1.5-0+deb13u1",
+    "Filename": "pool/main/f/ffmpeg/libswresample5_7.1.5-0+deb13u1_amd64.deb",
+    "SHA256": "abe0f2f6a27db64a0d2d344e333880be997b2ec5431fc187a100078075680d94"
+  },
+  {
+    "Package": "libswscale8",
+    "Version": "7:7.1.5-0+deb13u1",
+    "Filename": "pool/main/f/ffmpeg/libswscale8_7.1.5-0+deb13u1_amd64.deb",
+    "SHA256": "cf43cf4fe02a02cd36b25a86a2fcdeeaca9cc22bb1c81239302514db701d4e6d"
+  },
+  {
+    "Package": "libflite1",
+    "Version": "2.2-7",
+    "Filename": "pool/main/f/flite/libflite1_2.2-7_amd64.deb",
+    "SHA256": "5945190970be7d4a1f71fb6f7e3e340ba2675e770605df0754051d617a6c5ee6"
+  },
+  {
+    "Package": "libgme0",
+    "Version": "0.6.3-7+b2",
+    "Filename": "pool/main/g/game-music-emu/libgme0_0.6.3-7+b2_amd64.deb",
+    "SHA256": "fbcef23f20099dd7b88a3d9edb79482359b2ab845632acb929313df7d2c5b6b7"
+  },
+  {
+    "Package": "libjack-jackd2-0",
+    "Version": "1.9.22~dfsg-4",
+    "Filename": "pool/main/j/jackd2/libjack-jackd2-0_1.9.22~dfsg-4_amd64.deb",
+    "SHA256": "64ec8d64ae0149bfa17b43d414cc8ae9032a27f76123864d185b275681666c45"
+  },
+  {
+    "Package": "liblilv-0-0",
+    "Version": "0.24.26-1",
+    "Filename": "pool/main/l/lilv/liblilv-0-0_0.24.26-1_amd64.deb",
+    "SHA256": "71f03560980b7c7f89ada7bd49ac3239166db770b2fa752b13d67abbd98ce8bc"
+  },
+  {
+    "Package": "libass9",
+    "Version": "1:0.17.3-1+deb13u1",
+    "Filename": "pool/main/liba/libass/libass9_0.17.3-1+deb13u1_amd64.deb",
+    "SHA256": "000faddfaa19c7c1631f2d71a9cd1982cd3a88611967debe631440a1c64617b4"
+  },
+  {
+    "Package": "libavc1394-0",
+    "Version": "0.5.4-5+b2",
+    "Filename": "pool/main/liba/libavc1394/libavc1394-0_0.5.4-5+b2_amd64.deb",
+    "SHA256": "f76cd439099e941a97587c6f49b53fe14357c6577d7b7d6cbd26b9ca54f64f5f"
+  },
+  {
+    "Package": "libbluray2",
+    "Version": "1:1.3.4-1+b2",
+    "Filename": "pool/main/libb/libbluray/libbluray2_1.3.4-1+b2_amd64.deb",
+    "SHA256": "82f9e58e8dfdfeb57b273111433c335500c26553eb82f2a025e94ed9fdae2c21"
+  },
+  {
+    "Package": "libbs2b0",
+    "Version": "3.1.0+dfsg-8+b1",
+    "Filename": "pool/main/libb/libbs2b/libbs2b0_3.1.0+dfsg-8+b1_amd64.deb",
+    "SHA256": "683621e230de5d9cb919f6c6c3a18db4eb7b80706761b983a4a8f2a56747351d"
+  },
+  {
+    "Package": "libcaca0",
+    "Version": "0.99.beta20-5+deb13u1",
+    "Filename": "pool/main/libc/libcaca/libcaca0_0.99.beta20-5+deb13u1_amd64.deb",
+    "SHA256": "29d212b4b137aa8cfb0d98d496cf0aca65a2e8832b4c4d38ce1ea276d77c97a0"
+  },
+  {
+    "Package": "libcdio-cdda2t64",
+    "Version": "10.2+2.0.2-1+b1",
+    "Filename": "pool/main/libc/libcdio-paranoia/libcdio-cdda2t64_10.2+2.0.2-1+b1_amd64.deb",
+    "SHA256": "3d6cb8220d4e67719bb84feb35022656e6b6ca3dec88e823906fc72b57c83e6f"
+  },
+  {
+    "Package": "libcdio-paranoia2t64",
+    "Version": "10.2+2.0.2-1+b1",
+    "Filename": "pool/main/libc/libcdio-paranoia/libcdio-paranoia2t64_10.2+2.0.2-1+b1_amd64.deb",
+    "SHA256": "8721c897d6f70d694d4b5f09e66ce00a98d236b2746664a8e27635532b7695b8"
+  },
+  {
+    "Package": "libcdio19t64",
+    "Version": "2.2.0-4.1~deb13u1",
+    "Filename": "pool/main/libc/libcdio/libcdio19t64_2.2.0-4.1~deb13u1_amd64.deb",
+    "SHA256": "bddfa8b7eca542379962152216d3414e999bca809a4a25543a193b4d1acc4ba1"
+  },
+  {
+    "Package": "libdc1394-25",
+    "Version": "2.2.6-5",
+    "Filename": "pool/main/libd/libdc1394/libdc1394-25_2.2.6-5_amd64.deb",
+    "SHA256": "b8ac6c3a3b397085bcd80cf457c602cc3860caa1bb6dc9bc242bbde6b38d3d79"
+  },
+  {
+    "Package": "libdvdnav4",
+    "Version": "6.1.1-3+b1",
+    "Filename": "pool/main/libd/libdvdnav/libdvdnav4_6.1.1-3+b1_amd64.deb",
+    "SHA256": "8368250b65cc26911fd37acdeeed58e9ce5bd390e941f687abecca9d5cd659f0"
+  },
+  {
+    "Package": "libdvdread8t64",
+    "Version": "6.1.3-2",
+    "Filename": "pool/main/libd/libdvdread/libdvdread8t64_6.1.3-2_amd64.deb",
+    "SHA256": "f753a23580c00a2166211607a5511a9c25d75c9ebfc34598b6526637de150fec"
+  },
+  {
+    "Package": "libgsm1",
+    "Version": "1.0.22-1+b2",
+    "Filename": "pool/main/libg/libgsm/libgsm1_1.0.22-1+b2_amd64.deb",
+    "SHA256": "388909810b0133b0dd8ea84884cd34db7bcbbd0f2643a7a65296a34644704a5e"
+  },
+  {
+    "Package": "libiec61883-0",
+    "Version": "1.2.0-7",
+    "Filename": "pool/main/libi/libiec61883/libiec61883-0_1.2.0-7_amd64.deb",
+    "SHA256": "688dd2a0f65997d915acbd4ee5415e3b7704caf7854f20fd6b685bc56e254944"
+  },
+  {
+    "Package": "libmysofa1",
+    "Version": "1.3.3+dfsg-1",
+    "Filename": "pool/main/libm/libmysofa/libmysofa1_1.3.3+dfsg-1_amd64.deb",
+    "SHA256": "27c71e7a0cb7b4d9a683b4ad721d65f11ff1d83823873ee28ac892078bcdb0a1"
+  },
+  {
+    "Package": "libopenmpt0t64",
+    "Version": "0.7.13-1+b1",
+    "Filename": "pool/main/libo/libopenmpt/libopenmpt0t64_0.7.13-1+b1_amd64.deb",
+    "SHA256": "37537d1b0dc3798d9157aa453427609a3e7f52c0c89b36563764c193194aaa6a"
+  },
+  {
+    "Package": "libpgm-5.3-0t64",
+    "Version": "5.3.128~dfsg-2.1+b1",
+    "Filename": "pool/main/libp/libpgm/libpgm-5.3-0t64_5.3.128~dfsg-2.1+b1_amd64.deb",
+    "SHA256": "865c47a7865da63e7d620f0999ab7d10cdae8b638b691061166975c654a0e5f9"
+  },
+  {
+    "Package": "libplacebo349",
+    "Version": "7.349.0-3",
+    "Filename": "pool/main/libp/libplacebo/libplacebo349_7.349.0-3_amd64.deb",
+    "SHA256": "3d2ebdb86ccc35b9d115e8280cfc12c2cdc5ca67d0234af7370259181768dff2"
+  },
+  {
+    "Package": "librabbitmq4",
+    "Version": "0.15.0-1+deb13u2",
+    "Filename": "pool/main/libr/librabbitmq/librabbitmq4_0.15.0-1+deb13u2_amd64.deb",
+    "SHA256": "7b81f891935c05a01ddca461564906dbc3c48f02519b2c20b8ca7590f2868112"
+  },
+  {
+    "Package": "libraw1394-11",
+    "Version": "2.1.2-2+b2",
+    "Filename": "pool/main/libr/libraw1394/libraw1394-11_2.1.2-2+b2_amd64.deb",
+    "SHA256": "f6f4f76b427f2caa2ed0905e64f13c2a8902fba04c08060e806b32bc35d6daf8"
+  },
+  {
+    "Package": "librist4",
+    "Version": "0.2.11+dfsg-1",
+    "Filename": "pool/main/libr/librist/librist4_0.2.11+dfsg-1_amd64.deb",
+    "SHA256": "a3f66bd87fdd95561ec41894a782ca9e2e9272ed72c925be8a44da95e41a03b2"
+  },
+  {
+    "Package": "libsdl2-2.0-0",
+    "Version": "2.32.4+dfsg-1",
+    "Filename": "pool/main/libs/libsdl2/libsdl2-2.0-0_2.32.4+dfsg-1_amd64.deb",
+    "SHA256": "c61af1033d79fa6a393c49fac987165876de8ff27ebbd6a36cf19f5fc84d7a7a"
+  },
+  {
+    "Package": "libsodium23",
+    "Version": "1.0.18-1+deb13u1",
+    "Filename": "pool/main/libs/libsodium/libsodium23_1.0.18-1+deb13u1_amd64.deb",
+    "SHA256": "9ff9d97bb7ce3aee7f6e6ec3a785cdbe237454a7b9fd84728121bc4ef2bebebe"
+  },
+  {
+    "Package": "libsoxr0",
+    "Version": "0.1.3-4+b2",
+    "Filename": "pool/main/libs/libsoxr/libsoxr0_0.1.3-4+b2_amd64.deb",
+    "SHA256": "384caa47b6cfe780f30d33c5dfb1c18f6579aed9f3bdbf7f8cd0395ab2d537b7"
+  },
+  {
+    "Package": "libssh-4",
+    "Version": "0.11.5-0+deb13u1",
+    "Filename": "pool/main/libs/libssh/libssh-4_0.11.5-0+deb13u1_amd64.deb",
+    "SHA256": "bc8cbc13617d1b21fa6f686f9f269a4f849f00624d5bb179785a058981701233"
+  },
+  {
+    "Package": "libudfread0",
+    "Version": "1.1.2-1+b2",
+    "Filename": "pool/main/libu/libudfread/libudfread0_1.1.2-1+b2_amd64.deb",
+    "SHA256": "dbb34708521e4e895d1e061b765548ea408e670c8b2a17e84529166afa88e5f1"
+  },
+  {
+    "Package": "libunibreak6",
+    "Version": "6.1-3",
+    "Filename": "pool/main/libu/libunibreak/libunibreak6_6.1-3_amd64.deb",
+    "SHA256": "a5d5fa113f195288ed145d48d0e886671c94416ae7c800f943bc21cc4ef628cc"
+  },
+  {
+    "Package": "libvidstab1.1",
+    "Version": "1.1.0-2+b2",
+    "Filename": "pool/main/libv/libvidstab/libvidstab1.1_1.1.0-2+b2_amd64.deb",
+    "SHA256": "248da59fbb0d161666ee40846471f066cef65960735c9a39cc0fa9134db4323f"
+  },
+  {
+    "Package": "libvorbisfile3",
+    "Version": "1.3.7-3",
+    "Filename": "pool/main/libv/libvorbis/libvorbisfile3_1.3.7-3_amd64.deb",
+    "SHA256": "02822ab3da107b6f65bb3f7ac5bc8d68f51f998dd6886dd38f509f4d04d0ccd6"
+  },
+  {
+    "Package": "libvpl2",
+    "Version": "1:2.14.0-1+b1",
+    "Filename": "pool/main/libv/libvpl/libvpl2_2.14.0-1+b1_amd64.deb",
+    "SHA256": "cee5b3fdfb5c2a944f4366406bf245992c7aaa234cdfb41acffba8f2bfbed1b4"
+  },
+  {
+    "Package": "libvpx9",
+    "Version": "1.15.0-2.1+deb13u1",
+    "Filename": "pool/main/libv/libvpx/libvpx9_1.15.0-2.1+deb13u1_amd64.deb",
+    "SHA256": "5c2baac5c97a1fe01c4f0a2216743b901dc72437351e7451725a394c08037bcc"
+  },
+  {
+    "Package": "libwebpmux3",
+    "Version": "1.5.0-0.1",
+    "Filename": "pool/main/libw/libwebp/libwebpmux3_1.5.0-0.1_amd64.deb",
+    "SHA256": "8bc86d509406ad496b6414c7068b3dadc0f8c502027973cbf1765c7bb54fabdf"
+  },
+  {
+    "Package": "libmbedcrypto16",
+    "Version": "3.6.6-0.1~deb13u1",
+    "Filename": "pool/main/m/mbedtls/libmbedcrypto16_3.6.6-0.1~deb13u1_amd64.deb",
+    "SHA256": "b38baf2ecaca7b28b3005d34b8108ee9b17681426b20662813995e939aea6dfa"
+  },
+  {
+    "Package": "libnorm1t64",
+    "Version": "1.5.9+dfsg-3.1+b2",
+    "Filename": "pool/main/n/norm/libnorm1t64_1.5.9+dfsg-3.1+b2_amd64.deb",
+    "SHA256": "cf48143ffa3886224cd0af63a8ecfac6f87177d80e7a053793c8621781b944ea"
+  },
+  {
+    "Package": "ocl-icd-libopencl1",
+    "Version": "2.3.3-1",
+    "Filename": "pool/main/o/ocl-icd/ocl-icd-libopencl1_2.3.3-1_amd64.deb",
+    "SHA256": "99dfd409ae92505ee56742feea4e82a1e052818c5b0036ee618a371b5e28c9d1"
+  },
+  {
+    "Package": "libopenal-data",
+    "Version": "1:1.24.2-1",
+    "Filename": "pool/main/o/openal-soft/libopenal-data_1.24.2-1_all.deb",
+    "SHA256": "003fb223f6ccd387adc28357021c243c604591806afb84dc46e906b911d8de38"
+  },
+  {
+    "Package": "libopenal1",
+    "Version": "1:1.24.2-1",
+    "Filename": "pool/main/o/openal-soft/libopenal1_1.24.2-1_amd64.deb",
+    "SHA256": "7b888c0854bdf8e61fb000aa2816ea5ed76cf52da85dba94e463cce5e182662d"
+  },
+  {
+    "Package": "libpocketsphinx3",
+    "Version": "0.8+5prealpha+1-15+b4",
+    "Filename": "pool/main/p/pocketsphinx/libpocketsphinx3_0.8+5prealpha+1-15+b4_amd64.deb",
+    "SHA256": "b2c444a2f9b7456fa804f672c0d7849a33d857f5a1de7710b02355721cfd2750"
+  },
+  {
+    "Package": "librubberband2",
+    "Version": "3.3.0+dfsg-2+b3",
+    "Filename": "pool/main/r/rubberband/librubberband2_3.3.0+dfsg-2+b3_amd64.deb",
+    "SHA256": "4593fde69a6a10f2356d0fd1e7b1cd61faa48cc83a1a0b01b7d021dfe5252a85"
+  },
+  {
+    "Package": "libserd-0-0",
+    "Version": "0.32.4-1",
+    "Filename": "pool/main/s/serd/libserd-0-0_0.32.4-1_amd64.deb",
+    "SHA256": "a2e1097666c09bf2fce41bff40b8d4cfb8c3c419da99fcb746ea175c5d48fcd5"
+  },
+  {
+    "Package": "libshine3",
+    "Version": "3.1.1-2+b2",
+    "Filename": "pool/main/s/shine/libshine3_3.1.1-2+b2_amd64.deb",
+    "SHA256": "8908eb0c70893d122ee9cbed7186736ad94b45716404ef9622845bdd7d17b29d"
+  },
+  {
+    "Package": "libsnappy1v5",
+    "Version": "1.2.2-1",
+    "Filename": "pool/main/s/snappy/libsnappy1v5_1.2.2-1_amd64.deb",
+    "SHA256": "53ec5f1050d64375a63cd1c30ee4a6d21ef0cfd485f9999aa0b70dd424ca3465"
+  },
+  {
+    "Package": "libsord-0-0",
+    "Version": "0.16.18-1",
+    "Filename": "pool/main/s/sord/libsord-0-0_0.16.18-1_amd64.deb",
+    "SHA256": "cbb4167b1a85cfec94faa9f85666ee382a8bc79ce93f5d7457514e8334299e52"
+  },
+  {
+    "Package": "libspeex1",
+    "Version": "1.2.1-3",
+    "Filename": "pool/main/s/speex/libspeex1_1.2.1-3_amd64.deb",
+    "SHA256": "26623d450c2a51f9f6801b19ee5be1303aee4087557d1389020a0df00afa6e77"
+  },
+  {
+    "Package": "libsphinxbase3t64",
+    "Version": "0.8+5prealpha+1-21+b1",
+    "Filename": "pool/main/s/sphinxbase/libsphinxbase3t64_0.8+5prealpha+1-21+b1_amd64.deb",
+    "SHA256": "97edf4f50ed24364795e53abecd6e100d1f24278968b2eb01a688c78255eb80b"
+  },
+  {
+    "Package": "libsratom-0-0",
+    "Version": "0.6.18-1",
+    "Filename": "pool/main/s/sratom/libsratom-0-0_0.6.18-1_amd64.deb",
+    "SHA256": "63195bd9233678ed397cfded0aae85d85cf2584ff7c638b34013ca34544962d7"
+  },
+  {
+    "Package": "libsrt1.5-gnutls",
+    "Version": "1.5.4-1+deb13u1",
+    "Filename": "pool/main/s/srt/libsrt1.5-gnutls_1.5.4-1+deb13u1_amd64.deb",
+    "SHA256": "234ed0b5fcff17d2ecce4c625d897b78545f94f5096b1ec689e9a678f9067f1c"
+  },
+  {
+    "Package": "libtwolame0",
+    "Version": "0.4.0-2+b2",
+    "Filename": "pool/main/t/twolame/libtwolame0_0.4.0-2+b2_amd64.deb",
+    "SHA256": "f3e739c8dd8b7c77043406bb4a4eef16d192e2e0aa5f8d9f39e09ff087844e6d"
+  },
+  {
+    "Package": "libx264-164",
+    "Version": "2:0.164.3108+git31e19f9-2+b1",
+    "Filename": "pool/main/x/x264/libx264-164_0.164.3108+git31e19f9-2+b1_amd64.deb",
+    "SHA256": "325c90dc0888be316c8979b94aee546d223d4edf03b30927d1e9d431f67e33b2"
+  },
+  {
+    "Package": "libxvidcore4",
+    "Version": "2:1.3.7-1+b2",
+    "Filename": "pool/main/x/xvidcore/libxvidcore4_1.3.7-1+b2_amd64.deb",
+    "SHA256": "a3ea54e60cbc13dcd5f4a64c5635c52701274ae52baa9902d87ad742af4e4977"
+  },
+  {
+    "Package": "libzmq5",
+    "Version": "4.3.5-1+b3",
+    "Filename": "pool/main/z/zeromq3/libzmq5_4.3.5-1+b3_amd64.deb",
+    "SHA256": "82348834b94ae5288dd1dde1c6a59488d30e3ee97fd4183c0b60ed79c3ab0b57"
+  },
+  {
+    "Package": "libzimg2",
+    "Version": "3.0.5+ds1-1+b2",
+    "Filename": "pool/main/z/zimg/libzimg2_3.0.5+ds1-1+b2_amd64.deb",
+    "SHA256": "d021b92ec5d647565db6b67e92a7e06e16b35ae6046c0f36d454a0cff88bbd50"
+  },
+  {
+    "Package": "libzix-0-0",
+    "Version": "0.6.2-1",
+    "Filename": "pool/main/z/zix/libzix-0-0_0.6.2-1_amd64.deb",
+    "SHA256": "896d3b244020120b17a21ded38508582ee861ffa90fc0fb0fd539e27698a96b6"
+  },
+  {
+    "Package": "libzvbi-common",
+    "Version": "0.2.44-1",
+    "Filename": "pool/main/z/zvbi/libzvbi-common_0.2.44-1_all.deb",
+    "SHA256": "98ab88223df2380c79d048c6bd276449c64603eef4e43aa99d52406877ebee59"
+  },
+  {
+    "Package": "libzvbi0t64",
+    "Version": "0.2.44-1",
+    "Filename": "pool/main/z/zvbi/libzvbi0t64_0.2.44-1_amd64.deb",
+    "SHA256": "ff9b1227f8812b4d51d24130bfeb436a3cc3159410d507cb370f6908e9059112"
   }
 ]

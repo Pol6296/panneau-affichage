@@ -52,6 +52,31 @@ with tempfile.TemporaryDirectory() as work:
   assert post('items',item,h).status_code==200
   assert app.load()['items'][0]['zoom']==100
   assert json.loads((Path(work)/'state.json').read_text())['items'][0]['name']=='Test'
+  # Editing a preview cannot change either the published program or the legacy configuration.
+  published = c.get('/api/program',base_url='https://localhost').json
+  assert published['display']['kind']=='unknown'
+  assert not app.PROGRAM.exists()
+  site_id=app.load()['items'][0]['id']
+  draft={**published['program'],'orientation':90,'active_playlist_id':'accueil',
+         'playlists':[{'id':'accueil','name':'Accueil','entries':[{'item_id':site_id,'duration_seconds':None}]}],
+         'exceptions':[{'date':'2027-01-02','playlist_id':None}], 'fallback':{'text':'Bienvenue <ici>'}}
+  before=app.STATE.read_bytes()
+  preview=c.get('/api/program/preview/'+site_id+'?orientation=90',base_url='https://localhost')
+  assert preview.status_code==200 and b'rotate(90deg)' in preview.data and b'sandbox=' in preview.data
+  assert not app.PROGRAM.exists() and app.STATE.read_bytes()==before
+  assert post('program',draft).status_code==403
+  saved=post('program',draft,h)
+  assert saved.status_code==200 and saved.json['program']['revision']==1
+  assert post('program',draft,h).status_code==409
+  assert post('items/'+site_id+'/remove',{},h).status_code==409
+  from datetime import datetime as test_datetime, timezone as test_timezone
+  date=lambda day:test_datetime(2027,1,day,14,tzinfo=test_timezone.utc)
+  assert app.display_plan(app.load(),app.load_program(),date(1))[1][0]['id']==site_id
+  assert not app.display_plan(app.load(),app.load_program(),date(2))[1]
+  assert app.display_plan(app.load(),app.load_program(),date(3),force_fallback=True)[0]=='fallback'
+  assert c.get('/internal/program-message?fallback=1',base_url='http://127.0.0.1').data.count(b'&lt;ici&gt;')==1
+  reset=post('program',{**published['program'],'revision':1},h)
+  assert reset.status_code==200 and app.STATE.read_bytes()==before
   # Un gros média est transféré par fragments, sans publier un fichier incomplet.
   assert post('media-import',{'name':'film.mp4','size':7}).status_code==403
   assert post('media-import',{'name':'film.exe','size':7},h).status_code==400
