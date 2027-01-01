@@ -1,5 +1,15 @@
 # Rapport de qualification • 18 décembre 2026
 
+## Qualification de l’ISO 0.2.3-rc1
+
+L’image corrigée a été installée avec QEMU en UEFI sur un disque VirtIO vierge de 32 Gio. Après lancement du chargeur EFI du disque, la VM a démarré sans l’image ISO. Le contrôle a couvert la connexion HTTPS avec empreinte relue en console, l’import repris après un fragment, l’aperçu d’une image, le planning hebdomadaire et la recherche de mises à jour sur GitHub. Un résolveur temporaire a compensé le DNS du réseau NAT de la VM.
+
+L’assistant a reconnu un disque ATA en mode BIOS avec e1000 et un disque NVMe en UEFI sur Q35. Ces deux configurations ont été testées jusqu’au choix du disque. Les 149 empreintes internes de l’ISO et les neuf empreintes des fichiers sur GitHub ont été contrôlées. Les 48 tests automatisés, les 96 vérifications d’interface et la reprise d’un import interrompu dans le navigateur passent.
+
+Une VM équipée de la 0.2.2-rc3 a installé le lot signé publié sur GitHub depuis l’API utilisée par l’interface. La version, la connexion HTTPS et le contenu de diffusion ont été vérifiés après la mise à jour.
+
+## Rapport initial du 18 décembre 2026
+
 **Décision du 18 décembre 2026 • usage interne en machine virtuelle uniquement.** Essais sur disques virtuels jetables. Aucun effacement ni redémarrage du boîtier de référence. L’audit a porté sur le matériel, le démarrage, les fichiers de programme, les services, les réseaux et les dépendances. Aucun examen exhaustif des secrets ni de tous les journaux privés.
 
 ## Environnement et portée
