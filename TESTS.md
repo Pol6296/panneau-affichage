@@ -1,5 +1,11 @@
 # Rapport de qualification • 18 décembre 2026
 
+## Vérifications applicatives 0.2.4-rc1
+
+Les contrôles de programmation couvrent le format historique, l’ordre des listes, les plages à cheval sur minuit, les chevauchements, les exceptions et l’expiration d’une annonce. Les essais de préparation H.264 vérifient la conservation des originaux, la résolution de la copie et l’annulation, même si un fichier temporaire reste momentanément verrouillé. Les contrôles Chromium sur 360, 768, 1280 et 1920 pixels dans les deux thèmes couvrent la programmation, l’aperçu portrait, la publication et les copies vidéo. Les données de ces essais sont synthétiques.
+
+Debian résout l’installation de l’ISO hors ligne avec 217 paquets, dont FFmpeg et libx264. Cela ajoute 70 paquets aux 147 précédemment épinglés, sans remplacer de version dans le verrou existant.
+
 ## Qualification de l’ISO 0.2.3-rc1
 
 L’image corrigée a été installée avec QEMU en UEFI sur un disque VirtIO vierge de 32 Gio. Après lancement du chargeur EFI du disque, la VM a démarré sans l’image ISO. Le contrôle a couvert la connexion HTTPS avec empreinte relue en console, l’import repris après un fragment, l’aperçu d’une image, le planning hebdomadaire et la recherche de mises à jour sur GitHub. Un résolveur temporaire a compensé le DNS du réseau NAT de la VM.

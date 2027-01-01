@@ -12,7 +12,7 @@ from pathlib import Path
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 MAGIC = b'PANNEAU-CONTENT-1\0'
-FILES = {'state.json', 'planning.json', 'history.sqlite3', 'history.sqlite3-wal', 'auth.json', 'operator.json'}
+FILES = {'state.json', 'planning.json', 'program.json', 'history.sqlite3', 'history.sqlite3-wal', 'auth.json', 'operator.json'}
 BLOCK = 1024 * 1024
 
 
