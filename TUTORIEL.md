@@ -1,5 +1,11 @@
 # Télécharger et installer le panneau de A à Z
 
+## Nouvelle installation avec l’ISO 0.2.3-rc1
+
+L’image 0.2.3-rc1 intègre l’application et le canal signé. Téléchargez les deux pièces ISO et le fichier SHA-256 depuis la [publication 0.2.3-rc1](https://github.com/Pol6296/panneau-affichage/releases/tag/v0.2.3-rc1). Utilisez les commandes de la section 2 en remplaçant `0.1.0-rc3` par `0.2.3-rc1` et comparez la somme au fichier SHA-256 de la nouvelle publication. Suivez les sections 3 et 4 pour installer sur le disque dédié, puis passez directement à la section 6 après le redémarrage. Pour les mises à jour suivantes, suivez la section 7.
+
+Le parcours détaillé ci-dessous conserve les références de l’ancienne ISO 0.1.0-rc3. Les commandes d’amorçage de la section 5 concernent cette ancienne image. Consultez les [notes de version et de compatibilité matérielle](NOUVEAUTES-0.2.3.md) avant de choisir un boîtier.
+
 L’image d’installation publiée est **0.1.0-rc3** ; la version applicative illustrée est **0.2.2-rc3**. L’image ne possède pas encore le système de mise à jour : après une installation neuve, il faut effectuer **une seule fois l’amorçage de la section 5**. Les mises à jour suivantes se font ensuite dans l’interface, sans réinstaller l’ISO.
 
 Ces versions candidates sont réservées aux essais internes. L’installation et le démarrage ont été vérifiés en machine virtuelle ; l’installation sur clé USB et mini-PC physique reste à valider. Commencez sur une machine virtuelle isolée, pas sur un ordinateur en service.

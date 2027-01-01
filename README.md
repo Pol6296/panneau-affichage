@@ -1,4 +1,4 @@
-# Panneau d’affichage • 0.2.2-rc3
+# Panneau d’affichage • 0.2.3-rc1
 
 ![Mini-PC piloté depuis un ordinateur portable et diffusant un tableau de supervision sur un écran mural](docs/images/panneau-affichage.png)
 
@@ -6,7 +6,7 @@
 
 ## Mise à jour de l’application
 
-La version candidate ajoute un canal de mise à jour applicative. L’ISO disponible reste celle de la version **0.1.0-rc3** et ne contient pas ce canal : après une installation neuve, suivez **une fois** l’[amorçage du tutoriel](TUTORIEL.md#5-installer-le-canal-de-mise-à-jour-après-une-installation-neuve). Les versions suivantes s’installent depuis **Dépannage → Mises à jour de l’application**. Consultez aussi le [guide technique des mises à jour](MISE-A-JOUR-APPLICATION.md).
+L’image **0.2.3-rc1** intègre le canal de mise à jour. Les versions suivantes s’installent depuis **Dépannage → Mises à jour de l’application**. L’ancienne ISO 0.1.0-rc3 utilise la procédure d’amorçage du tutoriel. Retrouvez les usages et les limites matérielles dans les [notes 0.2.3-rc1](NOUVEAUTES-0.2.3.md).
 
 ![Démonstration fictive : rechercher et installer une mise à jour de l’application](docs/animations/maj.gif)
 
@@ -14,7 +14,7 @@ La version candidate ajoute un canal de mise à jour applicative. L’ISO dispon
 
 ## Télécharger et installer
 
-[Télécharger la version 0.1.0-rc3 sur GitHub](https://github.com/Pol6296/panneau-affichage/releases/tag/v0.1.0-rc3) · [Tutoriel de A à Z : téléchargement, installation et première utilisation](TUTORIEL.md)
+[Télécharger la version 0.2.3-rc1 sur GitHub](https://github.com/Pol6296/panneau-affichage/releases/tag/v0.2.3-rc1) · [Tutoriel de A à Z](TUTORIEL.md)
 
 ## Installation rapide
 

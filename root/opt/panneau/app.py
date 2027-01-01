@@ -29,6 +29,12 @@ MEDIA = ROOT / 'medias'
 MEDIA.mkdir(mode=0o700, exist_ok=True)
 STATE = ROOT / 'state.json'
 AUTH = ROOT / 'auth.json'
+OPERATOR = ROOT / 'operator.json'
+OPERATOR_ROUTES = {
+    'get_session', 'logout', 'get_state', 'upload', 'media_import_start',
+    'media_import_chunk', 'media_preview', 'settings', 'edit_item',
+    'remove_item', 'get_planning',
+}
 PLANNER = Planner(ROOT)
 LOCK = threading.RLock()
 GRAFANA_RANGES = ('default','5m','15m','30m','1h','3h','6h','12h','24h','2d','7d','30d')
@@ -36,6 +42,7 @@ GRAFANA_THEMES = ('default','light','dark')
 WEBSITE_ZOOMS = (50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200)
 KIOSK_TABS = {}
 KIOSK_VISIBLE = None
+DISPLAY_ERROR = None
 REMOTE_UNTIL = 0
 REMOTE_TERMINAL = None
 MAX_UPLOAD = 1024 * 1024 * 1024
@@ -76,11 +83,28 @@ def protected(fn):
     def wrapper(*args, **kwargs):
         if not session.get('authenticated'):
             abort(401)
+        if session.get('role') == 'operator':
+            operator = read_operator()
+            if not operator or operator.get('revision') != session.get('operator_revision'):
+                session.clear()
+                abort(401)
+            if fn.__name__ not in OPERATOR_ROUTES:
+                abort(403)
         if request.method not in ('GET', 'HEAD'):
             if not hmac.compare_digest(request.headers.get('X-CSRF-Token', ''), session.get('csrf', '!')):
                 abort(403)
         return fn(*args, **kwargs)
     return wrapper
+
+
+def read_operator():
+    try:
+        operator = json.loads(OPERATOR.read_text(encoding='utf-8'))
+        if all(isinstance(operator.get(k), str) and operator[k] for k in ('account', 'revision', 'password_hash')):
+            return operator
+    except (OSError, ValueError, AttributeError):
+        pass
+    return None
 
 def valid_url(value):
     try:
@@ -101,19 +125,27 @@ def index():
 def login():
     data = request.get_json(silent=True) or {}
     auth = json.loads(AUTH.read_text())
+    operator = read_operator()
+    role = 'admin'
+    if operator and data.get('account') == operator['account'] and data.get('account') != auth.get('account'):
+        auth = operator
+        role = 'operator'
     account_ok = 'account' not in auth or (isinstance(auth['account'], str) and bool(auth['account']) and data.get('account') == auth['account'])
     if not check_password_hash(auth['password_hash'], str(data.get('password', ''))) or not account_ok:
         time.sleep(1)
         return jsonify(error='Identifiant ou mot de passe incorrect.'), 401
     session.clear()
     session['authenticated'] = True
+    session['role'] = role
+    if role == 'operator':
+        session['operator_revision'] = operator['revision']
     session['csrf'] = secrets.token_urlsafe(32)
-    return jsonify(csrf=session['csrf'])
+    return jsonify(csrf=session['csrf'], role=role)
 
 @app.get('/api/session')
 @protected
 def get_session():
-    return jsonify(csrf=session['csrf'])
+    return jsonify(csrf=session['csrf'], role=session.get('role', 'admin'))
 
 @app.post('/api/logout')
 @protected
@@ -141,17 +173,34 @@ def change_password():
     app.secret_key = bytes.fromhex(auth['session_key'])
     return jsonify(ok=True)
 
+def screen_connector(drm=Path('/sys/class/drm')):
+    known = False
+    for path in drm.glob('card*-*/status'):
+        try:
+            status = path.read_text().strip()
+        except OSError:
+            continue
+        if status == 'connected':
+            return status
+        known |= status == 'disconnected'
+    return 'disconnected' if known else 'unknown'
+
+
 @app.get('/api/state')
 @protected
 def get_state():
     s = load()
     stat = shutil.disk_usage(ROOT)
     s['free_bytes'] = stat.free
+    s['display_error'] = DISPLAY_ERROR
+    for item in s['items']:
+        if item['kind'] in ('image', 'video'):
+            try:
+                item['bytes'] = (MEDIA / item['file']).stat().st_size
+            except OSError:
+                item['bytes'] = None
     s['max_upload_bytes'] = MAX_UPLOAD
-    try:
-        s['screen_connector'] = Path('/sys/class/drm/card0-HDMI-A-3/status').read_text().strip()
-    except OSError:
-        s['screen_connector'] = 'unknown'
+    s['screen_connector'] = screen_connector()
     s['screen_signal'] = 'unknown'
     s['screen_override'] = PLANNER.override_status()
     try:
@@ -166,6 +215,8 @@ def get_state():
     except (OSError, subprocess.SubprocessError):
         pass
     s['vpn'] = {'configured': False, 'active': False, 'auto': False, 'routed': False}
+    if session.get('role') == 'operator':
+        return jsonify(s)
     try:
         result = subprocess.run(['sudo', '-n', '/usr/local/sbin/panneau-vpn', 'status'], check=True,
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=5)
@@ -356,6 +407,8 @@ def edit_item(ident):
         item = next((i for i in state['items'] if i['id'] == ident), None)
         if item is None:
             abort(404)
+        if session.get('role') == 'operator' and item['kind'] not in ('image', 'video'):
+            abort(403)
         if item['kind'] == 'grafana':
             url = data.get('url')
             refresh = data.get('refresh', item.get('refresh', 'default'))
@@ -387,9 +440,8 @@ def edit_item(ident):
             schedule = data.get('schedule', item.get('schedule'))
             if schedule is not None:
                 try:
-                    if not isinstance(schedule, dict) or set(schedule) != {'start', 'end'} or minute(schedule['start']) == minute(schedule['end']):
-                        raise ValueError()
-                except (ValueError, KeyError):
+                    validate_media_schedule(schedule)
+                except (ValueError, KeyError, TypeError):
                     return jsonify(error='Plage horaire invalide.'), 400
             item['schedule'] = schedule
         item['name'] = name.strip()
@@ -447,7 +499,7 @@ def media_import_start():
         (incoming / (ident + '.part')).touch(mode=0o600)
     return jsonify(id=ident, chunk_size=CHUNK_SIZE)
 
-@app.route('/api/media-import/<ident>', methods=['PUT', 'DELETE'])
+@app.route('/api/media-import/<ident>', methods=['GET', 'PUT', 'DELETE'])
 @protected
 def media_import_chunk(ident):
     if len(ident) != 32 or any(ch not in '0123456789abcdef' for ch in ident):
@@ -459,6 +511,14 @@ def media_import_chunk(ident):
             meta = json.loads(meta_path.read_text(encoding='utf-8'))
             if not hmac.compare_digest(meta['owner'], session['csrf']):
                 abort(404)
+            if request.method == 'GET':
+                if part.exists():
+                    offset = part.stat().st_size
+                elif any(i['id'] == ident for i in load()['items']):
+                    offset = meta['size']
+                else:
+                    abort(404)
+                return jsonify(offset=offset, size=meta['size'], chunk_size=CHUNK_SIZE)
             if request.method == 'DELETE':
                 part.unlink(missing_ok=True)
                 meta_path.unlink(missing_ok=True)
@@ -488,7 +548,6 @@ def media_import_chunk(ident):
                 except Exception:
                     os.replace(target, part)
                     raise
-                meta_path.unlink(missing_ok=True)
             return jsonify(offset=offset, complete=offset == meta['size'])
         except (FileNotFoundError, ValueError, KeyError):
             abort(404)
@@ -558,8 +617,11 @@ def settings():
 def remove_item(ident):
     with LOCK:
         state = load()
-        if not any(item['id'] == ident for item in state['items']):
+        removed = next((item for item in state['items'] if item['id'] == ident), None)
+        if removed is None:
             abort(404)
+        if session.get('role') == 'operator' and removed['kind'] not in ('image', 'video'):
+            abort(403)
         state['items'] = [item for item in state['items'] if item['id'] != ident]
         if state['selected'] == ident:
             state['selected'] = ''
@@ -868,6 +930,21 @@ def video_waiting(page, url, progress, now):
         pass
     return now - progress['last'] < 30
 
+def validate_media_schedule(schedule):
+    if not isinstance(schedule, dict) or set(schedule) - {'start', 'end', 'days', 'from', 'until'}:
+        raise ValueError('Plage invalide')
+    if minute(schedule['start']) == minute(schedule['end']):
+        raise ValueError('Plage vide')
+    days = schedule.get('days', list(range(7)))
+    if not isinstance(days, list) or not days or any(type(d) is not int or d not in range(7) for d in days):
+        raise ValueError('Jours invalides')
+    lower = datetime.date.fromisoformat(schedule['from']) if 'from' in schedule else datetime.date.min
+    upper = datetime.date.fromisoformat(schedule['until']) if 'until' in schedule else datetime.date.max
+    if lower > upper:
+        raise ValueError('Dates inversées')
+    return days, lower, upper
+
+
 def item_available(item, now):
     schedule = item.get('schedule')
     if not schedule:
@@ -875,13 +952,30 @@ def item_available(item, now):
     try:
         start, end = minute(schedule['start']), minute(schedule['end'])
         current = now.hour * 60 + now.minute
-        return start <= current < end if start < end else current >= start or current < end
-    except (ValueError, KeyError, TypeError):
+        active = start <= current < end if start < end else current >= start or current < end
+        if not active:
+            return False
+        day = now.date()
+        if end < start and current < end:
+            day -= datetime.timedelta(days=1)
+        days, lower, upper = validate_media_schedule(schedule)
+        return day.weekday() in days and lower <= day <= upper
+    except (ValueError, KeyError, TypeError, OverflowError):
         return False
 
 
+def display_failure(item, status):
+    if item['kind'] == 'image' and status.get('brokenImage'):
+        return 'Image illisible'
+    if item['kind'] == 'video' and status.get('brokenVideo'):
+        return 'Vidéo illisible'
+    if item['kind'] in ('website', 'grafana') and status.get('unreachable'):
+        return 'Page inaccessible'
+    return None
+
+
 def player_loop():
-    global KIOSK_VISIBLE
+    global KIOSK_VISIBLE, DISPLAY_ERROR
     last_generation = -1
     next_at = 0
     index = 0
@@ -889,6 +983,8 @@ def player_loop():
     check_short_at = 0
     check_zoom_at = 0
     active_video = None
+    active_item = None
+    inspect_at = 0
     last_available = None
     while True:
         try:
@@ -929,6 +1025,27 @@ def player_loop():
             available = tuple(i['id'] for i in items)
             changed = state['generation'] != last_generation or available != last_available
             now = time.monotonic()
+            if not changed and active_item and now >= inspect_at:
+                inspect_at = now + 5
+                page = active_item['page']
+                probe = cdp_command(page, 'Runtime.evaluate', {'expression': '''
+                    (()=>{const i=document.querySelector('img'),v=document.querySelector('video');
+                    return {brokenImage:!!i&&i.complete&&!i.naturalWidth,brokenVideo:!!v?.error,
+                    unreachable:location.protocol==='chrome-error:'||
+                    (document.readyState==='complete'&&!!document.querySelector('#main-frame-error .error-code'))}})()
+                    ''', 'returnByValue': True})
+                metrics = probe.get('result', {}).get('value') or {}
+                failure = display_failure(active_item['item'], metrics)
+                if failure:
+                    DISPLAY_ERROR = {'message':failure, 'at':int(time.time())}
+                    active_item = None
+                    if state['mode'] == 'rotation':
+                        next_at = now
+                        active_video = None
+                    else:
+                        blank_url = 'http://127.0.0.1:8089/internal/blank'
+                        cdp_command(page, 'Page.navigate', {'url':blank_url})
+                        KIOSK_TABS[state['selected']]['url'] = blank_url
             if not changed and now >= next_at and active_video and state['mode'] == 'rotation' and state.get('finish_videos', True):
                 try:
                     tabs = json.load(urllib.request.urlopen('http://127.0.0.1:9222/json/list', timeout=2))
@@ -939,6 +1056,8 @@ def player_loop():
                     next_at = now + 1
                     time.sleep(1)
                     continue
+                if now - active_video['last'] >= 30:
+                    DISPLAY_ERROR = {'message':'Vidéo sans progression', 'at':int(time.time())}
             if changed or now >= next_at:
                 if active_video and (changed or state['mode'] == 'rotation'):
                     try:
@@ -992,9 +1111,12 @@ def player_loop():
                         cdp_command(page, 'Page.reload')
                     cdp_command(page, 'Page.bringToFront')
                     KIOSK_VISIBLE = page['id']
+                    active_item = {'page':page, 'item':item}
+                    inspect_at = time.monotonic() + 3
                     if item['kind'] == 'video' and (active_video is None or changed):
                         active_video = {'id': page['id'], 'url': url, 'page': {**page, 'url': url}, 'time': 0, 'last': time.monotonic() + state['seconds']}
                 elif changed:
+                    active_item = None
                     tabs = json.load(urllib.request.urlopen('http://127.0.0.1:9222/json/list', timeout=2))
                     page = next(t for t in tabs if t.get('type') == 'page')
                     destination = 'blank' if any(i['enabled'] for i in state['items']) else 'welcome'
@@ -1005,6 +1127,7 @@ def player_loop():
                 last_available = available
                 next_at = time.monotonic() + ((20 if item and item.get('rickroll') else state['seconds']) if state['mode'] == 'rotation' else 60)
         except Exception:
+            active_item = None
             time.sleep(3)
         time.sleep(1)
 
