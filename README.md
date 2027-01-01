@@ -19,7 +19,7 @@ L’image **0.2.3-rc1** intègre le canal de mise à jour. Les versions suivante
 ## Installation rapide
 
 > [!IMPORTANT]
-> La version 0.1.0-rc3 est réservée aux essais internes. Commencez par une machine virtuelle isolée. L’installation sur clé USB et mini-PC physique reste à valider.
+> Commencez par une machine virtuelle isolée. Pour un mini-PC, vérifiez les [prérequis matériels](NOUVEAUTES-0.2.3.md) et prévoyez un disque dédié. L’assistant efface le disque choisi.
 
 ```mermaid
 flowchart LR
@@ -34,12 +34,12 @@ flowchart LR
 
 ### 1. Préparer le support
 
-Sur la [page de la version](https://github.com/Pol6296/panneau-affichage/releases/tag/v0.1.0-rc3), téléchargez les deux parties de l’image (`.iso.001` et `.iso.002`) et le fichier `.sha256`. Assemblez les parties pour obtenir `panneau-0.1.0-rc3-amd64.iso` en suivant le [tutoriel de téléchargement](TUTORIEL.md#2-reconstituer-et-vérifier-limage). L’image n’est pas incluse dans le dépôt source. Pour la produire, suivez la [procédure de construction](#reconstruire-sans-le-boîtier).
+Sur la [page de la version](https://github.com/Pol6296/panneau-affichage/releases/tag/v0.2.3-rc1), téléchargez les deux parties de l’image (`.iso.001` et `.iso.002`) et le fichier `.sha256`. Assemblez les parties pour obtenir `panneau-0.2.3-rc1-amd64.iso` en suivant le [tutoriel de téléchargement](TUTORIEL.md#nouvelle-installation-avec-liso-023-rc1).
 
 Dans PowerShell, ouvrez le dossier de l’image et lancez la commande suivante.
 
 ```powershell
-Get-FileHash .\panneau-0.1.0-rc3-amd64.iso -Algorithm SHA256
+Get-FileHash .\panneau-0.2.3-rc1-amd64.iso -Algorithm SHA256
 ```
 
 Comparez le résultat à l’empreinte fournie par l’équipe. **En cas de différence, arrêtez-vous.**
@@ -81,7 +81,7 @@ L’écran doit afficher **Panneau prêt**. Relevez l’adresse complète, y com
 ```mermaid
 flowchart LR
     A["Poste de gestion"] -->|"Navigateur · connexion chiffrée"| B["Boîtier · port 8443"]
-    B -->|"Câble HDMI"| C["Écran de diffusion"]
+    B -->|"Sortie vidéo"| C["Écran de diffusion"]
 ```
 
 1. Depuis un ordinateur du même sous-réseau, ouvrez l’adresse affichée. [Vérifiez l’empreinte du certificat](ADMIN.md#exploitation-locale) avant de vous connecter avec le **compte web**.
