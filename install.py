@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-import ipaddress as ip,os,sys,subprocess as sp,getpass,re,json,secrets,shutil,time
+import ipaddress as ip,os,sys,subprocess as sp,getpass,re,json,secrets,shutil
 from pathlib import Path as P
 def run(*a,stdin=None,**kw):
  return sp.run(a,input=stdin,text=True,check=True,**kw)
@@ -13,9 +13,9 @@ def ask(label,default='',test=lambda v:bool(v)):
   print('Valeur invalide.')
 def passwd(title):
  while True:
-  a=getpass.getpass(title+' (14 caractÃ¨res minimum) > ')
+  a=getpass.getpass(title+' (14 caractères minimum) > ')
   if len(a)>=14 and a==getpass.getpass('Confirmez > ') and ':' not in a:return a
-  print('VÃ©rifiez la longueur, la confirmation et lâ€™absence de deux-points.')
+  print('Vérifiez la longueur, la confirmation et l’absence de deux-points.')
 def disks():
  data=json.loads(out('lsblk','-Jbd','-o','PATH,SIZE,MODEL,TYPE,RO,RM,TRAN,SERIAL'))
  res={}
@@ -32,41 +32,41 @@ def collect():
  for k,v in ds.items():print(k,v['model'],round(v['size']/2**30),'Gio',v['serial'])
  if not ds:raise SystemExit('Aucun disque interne libre compatible de 16 Gio ou plus.')
  disk=ask('Disque cible, chemin complet',test=ds.__contains__)
- host=ask('Nom du boÃ®tier','ecran-'+secrets.token_hex(3),lambda x:re.fullmatch('[a-z][a-z0-9-]{0,40}[a-z0-9]',x))
- lang=ask('Langue systÃ¨me (fr_FR ou en_US)','fr_FR',lambda x:x in ('fr_FR','en_US'))
+ host=ask('Nom du boîtier','ecran-'+secrets.token_hex(3),lambda x:re.fullmatch('[a-z][a-z0-9-]{0,40}[a-z0-9]',x))
+ lang=ask('Langue système (fr_FR ou en_US)','fr_FR',lambda x:x in ('fr_FR','en_US'))
  zone=ask('Fuseau horaire','Europe/Paris',lambda x:re.fullmatch('[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*',x) and (P('/usr/share/zoneinfo')/x).is_file())
  nics=[p.name for p in P('/sys/class/net').iterdir() if (p/'device').exists() and re.fullmatch('[a-zA-Z0-9_.-]+',p.name)]
  print('Interfaces',nics)
- if not nics:raise SystemExit('Aucune interface dÃ©tectÃ©e. VÃ©rifiez le pilote.')
+ if not nics:raise SystemExit('Aucune interface détectée. Vérifiez le pilote.')
  nic=ask('Interface',nics[0],nics.__contains__)
  wifi=(P('/sys/class/net')/nic/'wireless').exists()
  ssid=ask('Nom Wi-Fi',test=lambda x:1<=len(x.encode())<=32 and '\\' not in x) if wifi else ''
  key=''
  if wifi:
-  while not 8<=len(key)<=63 or '\\' in key:key=getpass.getpass('ClÃ© Wi-Fi WPA2 > ')
- method=ask('RÃ©seau dhcp ou fixe','dhcp',lambda x:x in ['dhcp','fixe'])
+  while not 8<=len(key)<=63 or '\\' in key:key=getpass.getpass('Clé Wi-Fi WPA2 > ')
+ method=ask('Réseau dhcp ou fixe','dhcp',lambda x:x in ['dhcp','fixe'])
  ipv4='method=auto'
  if method=='fixe':
-  addr=ask('Adresse IPv4 privÃ©e',test=ip.IPv4Address)
-  mask=ask('Masque ou longueur du prÃ©fixe','24',lambda m:ip.ip_interface(addr+'/'+m))
+  addr=ask('Adresse IPv4 privée',test=ip.IPv4Address)
+  mask=ask('Masque ou longueur du préfixe','24',lambda m:ip.ip_interface(addr+'/'+m))
   a=ip.ip_interface(addr+'/'+mask)
-  if not any(a.network.subnet_of(ip.ip_network(n)) for n in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16')) or a.ip in (a.network.network_address,a.network.broadcast_address):raise SystemExit('Adresse privÃ©e invalide')
+  if not any(a.network.subnet_of(ip.ip_network(n)) for n in ('10.0.0.0/8','172.16.0.0/12','192.168.0.0/16')) or a.ip in (a.network.network_address,a.network.broadcast_address):raise SystemExit('Adresse privée invalide')
   gw=ask('Passerelle',test=lambda x:ip.ip_address(x) in a.network and ip.ip_address(x) not in [a.ip,a.network.network_address,a.network.broadcast_address])
-  dns=ask('Serveurs DNS sÃ©parÃ©s par des espaces',gw,lambda x:bool(x) and all(ip.IPv4Address(y) for y in x.split()))
+  dns=ask('Serveurs DNS séparés par des espaces',gw,lambda x:bool(x) and all(ip.IPv4Address(y) for y in x.split()))
   ipv4=f'method=manual\naddress1={a},{gw}\ndns='+';'.join(dns.split())+';'
  admin=ask('Administrateur Linux','gestion',lambda x:re.fullmatch('[a-z][a-z0-9_-]{2,23}',x) and x not in ('panneau','user','debian') and sp.run(['id',x],capture_output=True).returncode!=0)
- pwd=passwd('Mot de passe systÃ¨me')
+ pwd=passwd('Mot de passe système')
  account=ask('Identifiant web','admin',lambda x:re.fullmatch('[a-zA-Z0-9_.-]{3,48}',x))
  web=passwd('Mot de passe web')
- while web==pwd:web=passwd('Utilisez un mot de passe web diffÃ©rent')
- ssh=ask('AccÃ¨s SSH par clÃ© uniquement (oui/non)','non',lambda x:x in ('oui','non'))
- pub=ask('ClÃ© publique Ed25519',test=lambda x:re.fullmatch('ssh-ed25519 [A-Za-z0-9+/=]{68,100}( .*)?',x)) if ssh=='oui' else ''
+ while web==pwd:web=passwd('Utilisez un mot de passe web différent')
+ ssh=ask('Accès SSH par clé uniquement (oui/non)','non',lambda x:x in ('oui','non'))
+ pub=ask('Clé publique Ed25519',test=lambda x:re.fullmatch('ssh-ed25519 [A-Za-z0-9+/=]{68,100}( .*)?',x)) if ssh=='oui' else ''
  print('Cible',ds[disk],host,nic,method,zone,'SSH',ssh)
- if input('Toutes les donnÃ©es de ce disque seront perdues. Tapez EFFACER '+disk+' > ')!='EFFACER '+disk or disks().get(disk)!=ds[disk]:raise SystemExit('Installation annulÃ©e.')
+ if input('Toutes les données de ce disque seront perdues. Tapez EFFACER '+disk+' > ')!='EFFACER '+disk or disks().get(disk)!=ds[disk]:raise SystemExit('Installation annulée.')
  return dict(disk=disk,host=host,lang=lang,zone=zone,nic=nic,ssid=ssid,key=key,ipv4=ipv4,admin=admin,pwd=pwd,account=account,web=web,pub=pub)
 def install(c):
  disk=c['disk'];root=P('/mnt/target');root.mkdir(exist_ok=True,parents=True)
- if root.is_mount():raise SystemExit('Cible dÃ©jÃ  montÃ©e.')
+ if root.is_mount():raise SystemExit('Cible déjà montée.')
  media=P('/run/live/medium/panel')
  src=P('/run/live/rootfs/filesystem.squashfs')
  if not (src/'etc/debian_version').exists():
@@ -115,8 +115,7 @@ def install(c):
  ch('grub-install','--target=i386-pc',disk)
  ch('grub-install','--target=x86_64-efi','--efi-directory=/boot/efi','--removable','--no-nvram')
  ch('update-initramfs','-u','-k','all');ch('update-grub')
- if not list((root/'boot').glob('vmlinuz-*')) or not (root/'boot/efi/EFI/BOOT/BOOTX64.EFI').exists():raise RuntimeError('AmorÃ§age incomplet')
+ if not list((root/'boot').glob('vmlinuz-*')) or not (root/'boot/efi/EFI/BOOT/BOOTX64.EFI').exists():raise RuntimeError('Amorçage incomplet')
  run('sync');run('umount','-R',str(root))
- print('Installation terminÃ©e. Retirez le support au redÃ©marrage.',flush=True)
- time.sleep(5);run('systemctl','reboot')
+ print('Installation terminée. Retirez le support au redémarrage.',flush=True)
 if __name__=='__main__':install(collect())
