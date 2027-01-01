@@ -4,7 +4,11 @@
 
 Les contrôles de programmation couvrent le format historique, l’ordre des listes, les plages à cheval sur minuit, les chevauchements, les exceptions et l’expiration d’une annonce. Les essais de préparation H.264 vérifient la conservation des originaux, la résolution de la copie et l’annulation, même si un fichier temporaire reste momentanément verrouillé. Les contrôles Chromium sur 360, 768, 1280 et 1920 pixels dans les deux thèmes couvrent la programmation, l’aperçu portrait, la publication et les copies vidéo. Les données de ces essais sont synthétiques.
 
-Debian résout l’installation de l’ISO hors ligne avec 217 paquets, dont FFmpeg et libx264. Cela ajoute 70 paquets aux 147 précédemment épinglés, sans remplacer de version dans le verrou existant.
+Debian résout l’installation de l’ISO hors ligne avec 217 paquets, dont FFmpeg et libx264. Cela ajoute 70 paquets aux 147 précédemment épinglés, sans remplacer de version dans le verrou existant. Les 219 empreintes des fichiers internes de l’ISO et les six empreintes des fichiers sur GitHub correspondent.
+
+L’ISO finale a installé le système en UEFI sur un disque VirtIO vierge de 32 Gio. Après retrait de l’ISO, le système a démarré depuis le disque. La connexion avec empreinte HTTPS vérifiée, la reprise d’import, l’aperçu, la publication et la recherche d’un lot signé sur GitHub ont réussi. FFmpeg installé par l’ISO a encodé un clip synthétique muet en H.264, contrôlé avec FFprobe. Les essais supplémentaires sont allés jusqu’au choix du disque en BIOS avec ATA et en UEFI avec NVMe. Ces essais utilisent du matériel émulé.
+
+Sur une VM équipée de la 0.2.3-rc1, un défaut de santé injecté avant validation a restauré le code précédent, la séquence et le contenu. L’installation suivante du lot signé final a réussi. Le contenu a été conservé, et HTTPS, l’import repris, l’aperçu et la publication du brouillon ont été vérifiés après mise à jour.
 
 ## Qualification de l’ISO 0.2.3-rc1
 
