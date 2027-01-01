@@ -15,6 +15,14 @@ with tempfile.TemporaryDirectory() as work:
  with patch.object(Path,'read_text',lambda p,*a,**kw:'UTC' if p.as_posix()=='/etc/panneau/zone' else original(p,*a,**kw)):
   import app
  assert app.load()['items']==[] and not (Path(work)/'state.json').exists()
+ drm=Path(work)/'drm'
+ connector=drm/'card2-DP-1'
+ connector.mkdir(parents=True)
+ (connector/'status').write_text('connected\n')
+ assert app.screen_connector(drm)=='connected'
+ (connector/'status').write_text('disconnected\n')
+ assert app.screen_connector(drm)=='disconnected'
+ assert app.screen_connector(Path(work)/'missing')=='unknown'
  with app.app.test_client() as c:
   def post(path,data,headers={}):return c.post('/api/'+path,base_url='https://localhost',headers=headers,json=data)
   item={'name':'Test','kind':'website','url':'https://example.org/'}
@@ -59,6 +67,8 @@ with tempfile.TemporaryDirectory() as work:
    assert chunk(0,b'abc',{}).status_code==403
    assert chunk(3,b'abc').status_code==409
    assert chunk(0,b'abc').json=={'offset':3,'complete':False}
+   progress=c.get(url,base_url='https://localhost')
+   assert progress.status_code==200 and progress.json['offset']==3
    assert not any(i.get('id')==ident for i in app.load()['items'])
    assert chunk(0,b'abc').status_code==409
    assert chunk(3,b'defg').json=={'offset':7,'complete':True}
@@ -81,6 +91,11 @@ with tempfile.TemporaryDirectory() as work:
    assert app.item_available(scheduled,datetime.datetime(2026,1,1,23,0))
    assert app.item_available(scheduled,datetime.datetime(2026,1,2,5,59))
    assert not app.item_available(scheduled,datetime.datetime(2026,1,2,6,0))
+   weekly={'start':'22:00','end':'06:00','days':[3],'from':'2026-01-01','until':'2026-01-01'}
+   assert post('items/'+ident+'/edit',{'name':'film','schedule':weekly},h).status_code==200
+   scheduled=next(i for i in app.load()['items'] if i['id']==ident)
+   assert app.item_available(scheduled,datetime.datetime(2026,1,2,5,59))
+   assert not app.item_available(scheduled,datetime.datetime(2026,1,2,22,0))
    assert app.item_available({'schedule':{'start':'08:00','end':'18:00'}},datetime.datetime(2026,1,2,8,0))
    assert not app.item_available({'schedule':{'start':'08:00','end':'18:00'}},datetime.datetime(2026,1,2,18,0))
    assert post('items/'+ident+'/edit',{'name':'film','schedule':None},h).status_code==200
@@ -96,6 +111,25 @@ with tempfile.TemporaryDirectory() as work:
    assert post('app-update',{'action':'install','confirm':124},h).status_code==409
    assert post('app-update',{'action':'install','confirm':123},h).status_code==202
    assert start.call_count==1
+  assert app.display_failure({'kind':'website'}, {'unreachable':True})=='Page inaccessible'
+  assert app.display_failure({'kind':'image'}, {'brokenImage':True})=='Image illisible'
+  assert app.display_failure({'kind':'video'}, {'brokenVideo':True})=='Vidéo illisible'
+  assert app.display_failure({'kind':'video'}, {'brokenVideo':False}) is None
+  # Le compte diffusion peut gérer les contenus mais ne peut pas piloter le système.
+  operator_password=secrets.token_urlsafe(24)
+  (Path(work)/'operator.json').write_text(json.dumps({
+   'account':'diffusion','password_hash':generate_password_hash(operator_password),
+   'revision':secrets.token_hex(16)
+  }))
+  operator=post('login',{'account':'diffusion','password':operator_password})
+  assert operator.status_code==200 and operator.json['role']=='operator'
+  oh={'X-CSRF-Token':operator.json['csrf']}
+  assert c.get('/api/state',base_url='https://localhost').status_code==200
+  for path in ('device','app-update','updates','password','vpn/import','console/start','grafana-login'):
+   assert post(path,{},oh).status_code==403,path
+  assert post('items',item,oh).status_code==403
+  (Path(work)/'operator.json').unlink()
+  assert c.get('/api/state',base_url='https://localhost').status_code==401
  # Si /etc/panneau est privé, le fuseau système reste utilisable.
  import io, importlib.resources, panneau_planning
  tzfile=Path('/usr/share/zoneinfo/UTC').read_bytes() if Path('/usr/share/zoneinfo/UTC').exists() else importlib.resources.files('tzdata.zoneinfo').joinpath('UTC').read_bytes()

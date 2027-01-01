@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-import sys,json,secrets,subprocess as sp,os,uuid,re,html
+import sys,json,secrets,subprocess as sp,os,uuid,re,html,time
 from pathlib import Path as P
 from werkzeug.security import generate_password_hash
 c=json.load(sys.stdin)
@@ -11,7 +11,10 @@ home='/var/lib/panneau'
 write(home+'/auth.json',json.dumps(dict(account=c['account'],session_key=secrets.token_hex(32),password_hash=generate_password_hash(c['web']))),0o600)
 run('chown','-R','panneau:panneau',home)
 os.chmod(home,0o700)
-write('/var/lib/panneau-app-update/sequence.json',json.dumps({'sequence':8}),0o600)
+version=P('/etc/panneau/app-version').read_text().strip()
+write('/var/lib/panneau-app-update/sequence.json',json.dumps({
+ 'sequence':9,'installed':{'sequence':9,'version':version,'at':int(time.time())}
+}),0o600)
 write('/etc/panneau/serial',str(uuid.uuid4())+'\n')
 write('/etc/panneau/interface',c['nic'])
 write('/etc/panneau/zone',c['zone'])

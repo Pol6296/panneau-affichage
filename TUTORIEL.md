@@ -1,6 +1,32 @@
 # Télécharger et installer le panneau de A à Z
 
-L’image d’installation publiée est **0.1.0-rc3** ; la version applicative illustrée est **0.2.2-rc3**. L’image ne possède pas encore le système de mise à jour : après une installation neuve, il faut effectuer **une seule fois l’amorçage de la section 5**. Les mises à jour suivantes se font ensuite dans l’interface, sans réinstaller l’ISO.
+## Nouvelle installation avec l’ISO 0.2.3-rc1
+
+L’image 0.2.3-rc1 intègre l’application et le canal signé. Téléchargez les fichiers `panneau-0.2.3-rc1-amd64.iso.001`, `panneau-0.2.3-rc1-amd64.iso.002` et `panneau-0.2.3-rc1-amd64.iso.sha256` dans le même dossier. [Publication 0.2.3-rc1](https://github.com/Pol6296/panneau-affichage/releases/tag/v0.2.3-rc1)
+
+Sous Windows, ouvrez l’invite de commandes (`cmd`) dans le dossier. Sous Linux, utilisez un terminal dans ce même dossier. Choisissez un dossier sans image complète du même nom.
+
+**Windows**
+
+```bat
+copy /b panneau-0.2.3-rc1-amd64.iso.001+panneau-0.2.3-rc1-amd64.iso.002 panneau-0.2.3-rc1-amd64.iso
+certutil -hashfile panneau-0.2.3-rc1-amd64.iso SHA256
+```
+
+**Linux**
+
+```sh
+cat panneau-0.2.3-rc1-amd64.iso.001 panneau-0.2.3-rc1-amd64.iso.002 > panneau-0.2.3-rc1-amd64.iso
+sha256sum -c panneau-0.2.3-rc1-amd64.iso.sha256
+```
+
+Comparez l’empreinte au fichier `.sha256` sous Windows. Sous Linux, le contrôle doit afficher `OK`. En cas de différence, retéléchargez les fichiers avant de poursuivre.
+
+Suivez les sections 3 et 4 pour installer sur le disque dédié, puis passez directement à la section 6 après le redémarrage. Pour les mises à jour suivantes, suivez la section 7. Consultez les [prérequis matériels](NOUVEAUTES-0.2.3.md) avant de choisir un boîtier.
+
+## Ancienne image 0.1.0-rc3
+
+Les étapes 1 et 2 ci-dessous servent à télécharger et à vérifier l’image historique 0.1.0-rc3. Sur cette ancienne image, effectuez une fois l’amorçage de la section 5 après l’installation.
 
 Ces versions candidates sont réservées aux essais internes. L’installation et le démarrage ont été vérifiés en machine virtuelle ; l’installation sur clé USB et mini-PC physique reste à valider. Commencez sur une machine virtuelle isolée, pas sur un ordinateur en service.
 
